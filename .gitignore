@@ -1,0 +1,13 @@
+.DS_Store
+*.log
+.idea/
+.vscode/
+
+# Optional local/search caches
+.qmd/
+wiki-search-index/
+.wiki-cache/
+
+# Local scratch files
+*.local
+*.tmp
