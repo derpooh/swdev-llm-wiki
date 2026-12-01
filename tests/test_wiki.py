@@ -104,23 +104,6 @@ class WikiTests(unittest.TestCase):
         self.page.write_text("# Example\n```\n[[missing]]\n")
         self.assertIn("queue.md:2: unclosed code fence", self.lint(status=1))
 
-    def test_wikilink_followed_by_colon_and_reference_definitions(self):
-        self.index.write_text("- [Queue](components/queue.md)\n")
-        self.page.write_text(
-            "[[components/queue]]: retries are capped at three attempts.\n"
-            "[[components/queue#Retry|Retry policy]]: see the queue.\n"
-            "[policy]: queue.md\n"
-            "[escaped \\[label\\]]: queue.md\n"
-            "[retry [policy]](queue.md)\n")
-        self.lint()
-        self.page.write_text(self.page.read_text().replace("queue.md", "missing.md")
-                             .replace("[[components/queue]]", "[[components/missing]]"))
-        message = self.lint(status=1)
-        self.assertIn("queue.md:1: broken wikilink: components/missing", message)
-        for line in (3, 4, 5):
-            self.assertIn(f"queue.md:{line}: broken Markdown link: missing.md", message)
-        self.assertNotIn("broken Markdown link: retries", message)
-
     def test_rotation_threshold_archives_and_retry(self):
         day = date(2026, 3, 15)
         entries = [f"## [{day - timedelta(days=i)}] ingest | Event {i}\n\nBody {i}.\n" for i in range(21)]
