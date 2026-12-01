@@ -16,6 +16,6 @@ If yes, create or update the relevant wiki page. When a decision rests on a chec
 
 Where will someone need this result when making the next decision? If the choice is likely to recur, link to the finding from the plan, component page, or test guide used there. If earlier findings have been superseded, add a dated link from the historical report to the current behavior.
 
-Update wiki/index.md, prepend an entry to wiki/log.md, and run scripts/lint.sh.
+Keep one descriptive row per topic in its nearest index. Record the dated event with python3 -B scripts/rotate_log.py --add ENTRY_FILE wiki. Run scripts/lint.sh and include any changed monthly archives in the same commit.
 
 Code is the source of truth.

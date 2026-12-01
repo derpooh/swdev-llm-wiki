@@ -8,7 +8,7 @@ An LLM Wiki is durable project memory stored as plain Markdown in the repository
 
 ## Quick Start
 
-Install ripgrep so the wiki scripts can run `rg` from your shell.
+Install ripgrep and Python 3.8 or later. The wiki tools use the Python standard library.
 
 Copy or clone this template into your project, then run:
 
@@ -49,8 +49,8 @@ Wiki content is written in English by default: page titles, headings, tables, lo
 |---|---|
 | `WIKI_SCHEMA.md` | Canonical schema and workflow rules for LLM agents |
 | `AGENTS.md` | Bootstrap snippet/template for child repositories |
-| `wiki/index.md` | Catalog of all wiki pages, updated on every ingest |
-| `wiki/log.md` | Append-only operation history, newest entries first |
+| `wiki/index.md` | Root catalog of topic pages, section indexes and monthly archives |
+| `wiki/log.md` | The 20 most recent events, newest first |
 | `wiki/architecture/` | System overview, repository map, stack, flows, boundaries |
 | `wiki/components/` | Modules/services/components, config, behavior, invariants |
 | `wiki/issues/` | Bugs and investigations with symptom, root cause, fix, verification |
@@ -59,6 +59,7 @@ Wiki content is written in English by default: page titles, headings, tables, lo
 | `wiki/synthesis/` | Durable answers that combine several sources |
 | `scripts/init.sh` | Onboarding wizard for adding the wiki to a repository |
 | `scripts/lint.sh` | Consistency checks for wiki links, index rows, newlines, tiny pages |
+| `scripts/rotate_log.py` | Records a dated event, rotates overflow by month and updates archive links |
 | `scripts/search.sh` | Small `rg` wrapper for querying markdown wiki content |
 
 Optional domain-specific categories can be added later, for example `hardware/`, `operations/`, or `security/`.
@@ -74,7 +75,7 @@ Before non-trivial work:
 rg "component-or-symptom" wiki/
 ```
 
-Read `wiki/index.md`, then relevant pages, then current code.
+Search directly when you know the symptom, ticket or component. For an overview, browse the root index and follow the relevant section. Compare findings with current code.
 
 ### Ingest
 
@@ -86,11 +87,7 @@ After a non-trivial task, preserve durable knowledge:
 - architecture/product decision;
 - useful synthesis across several sources.
 
-Every ingest updates:
-
-- one or more content pages;
-- `wiki/index.md`;
-- `wiki/log.md`.
+Keep one descriptive catalog row per topic. The root index can list pages directly or link to a section index. Record each event and rotate the log with `python3 -B scripts/rotate_log.py --add ENTRY_FILE wiki`. Commit the page, catalog, recent log and monthly archives together. See the [catalog and journal formats](WIKI_SCHEMA.md#catalog).
 
 ### Lint
 

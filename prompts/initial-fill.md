@@ -21,7 +21,7 @@ Create an initial wiki fill:
 If the repository has several obvious core flows, 8-14 concise pages is acceptable.
 Each page must cite source context and should be useful for future work, not just summarize filenames.
 
-Update wiki/index.md and wiki/log.md.
+Give each topic one row in its nearest index. Record the dated event with python3 -B scripts/rotate_log.py --add ENTRY_FILE wiki.
 Run scripts/lint.sh.
 
 Do not copy whole docs into the wiki. Preserve only durable context, boundaries, decisions, and gotchas.

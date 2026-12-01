@@ -26,8 +26,8 @@ Wiki captures what is hard to derive from code:
 
 ```text
 wiki/
-  index.md          - catalog of all pages, updated on every ingest
-  log.md            - append-only operation history, newest entries first
+  index.md          - root catalog for topic pages, section indexes and log archives
+  log.md            - the 20 most recent events, newest first
   schema.md         - repository-local copy of this schema
   architecture/     - system/product architecture, flows, stack, boundaries
   issues/           - bugs/investigations: symptom, root cause, fix, verification
@@ -55,8 +55,8 @@ Before finishing a non-trivial task, check:
 - [ ] Architecture or product decision made -> wiki/decisions/
 - [ ] Useful multi-source answer produced -> wiki/synthesis/
 - [ ] Otherwise explicitly decide that no wiki update is needed
-- [ ] If ingest happened: update wiki/index.md
-- [ ] If ingest happened: prepend an entry to wiki/log.md
+- [ ] If ingest happened: check the page has one row in its owning catalog
+- [ ] If ingest happened: add a log event and rotate older entries
 - [ ] Run ./scripts/lint.sh
 ```
 
@@ -200,10 +200,28 @@ Free-form durable answers are allowed. Always include date and sources/context a
 
 ## Cross-References
 
-- Wiki links use double-bracket paths without `.md`, for example `components/api-layer`.
-- Code links use inline code paths, for example `src/api/fetch.ts`.
-- Markdown links are used in `wiki/index.md` so GitHub renders the catalog.
+- Wikilinks resolve from the wiki root. For example, `[[components/queue#Retries|retry behavior]]` points to `components/queue.md`.
+- Relative Markdown links resolve from the file containing them and can point to pages, source code or result files. Catalog rows use inline Markdown links.
 - File names are kebab-case and descriptive.
+
+## Catalog
+
+Give each topic page one entry. Use the `index.md` in its directory or the nearest ancestor that has one. Start the first table cell, list item, or standalone row with a relative Markdown link to the page. Follow it with a sentence describing the question the page answers. Edit that row when its purpose changes. Other pages and log entries can cite it as often as needed. Links later in a description can cite supporting files.
+
+Start with the root index. When a section becomes hard to browse, move its rows into a section index and link to that index once from its parent catalog. Other sections can stay in the root. For example, the root row can start with `[Components](components/index.md)` and a row in that section can start with `[Queue](queue.md)`. Update relative paths when moving rows. Each section index must be reachable from the root.
+
+## Journal
+
+Write a heading in the form `## [YYYY-MM-DD] type | Title`. The standard event types are `ingest`, `query`, `lint`, `init` and `update`. Use a real date, add a short summary and a page link, and keep new entries to one to three lines when possible. The active log holds the 20 most recent events, newest first. Older events keep their headings and bodies in `log-archive-YYYY-MM.md`, grouped by event month. The root index links to each archive.
+
+Save the event in a temporary Markdown file. From the project root, run the following commands.
+
+```sh
+python3 -B scripts/rotate_log.py --add /path/to/entry.md wiki
+./scripts/lint.sh wiki
+```
+
+Use `--add -` to read the event from standard input. Submitting the same heading and body again is safe. If you already prepended events by hand, run `python3 -B scripts/rotate_log.py wiki`. Rotation preserves the log introduction and the order of events on the same day. Review and commit the page, catalog, active log and changed archives together. After a merge, resolve conflicting descriptions and rerun lint.
 
 ## Operations
 
@@ -233,10 +251,8 @@ Flow:
 1. Read source context: code, issue, plan, commit, investigation notes, or conversation.
 2. Choose a page type for durable findings. If nothing warrants an update, stop and briefly explain why.
 3. Create or update pages.
-4. Update `wiki/index.md`.
-5. Prepend `wiki/log.md` entry: `## [YYYY-MM-DD] ingest | Title`.
-6. Add relevant wiki links.
-7. Run `./scripts/lint.sh`.
+4. Check the page has one current row in its owning index and add relevant cross-references.
+5. Add the event with the journal command above, then run `./scripts/lint.sh`.
 
 #### Recording a verification result
 
@@ -253,11 +269,11 @@ Use before work or when answering a non-trivial question.
 
 Flow:
 
-1. Read `wiki/index.md`.
-2. Search with `./scripts/search.sh "query"` or `rg "query" wiki/`.
+1. Search directly for a known component, ticket, path or symptom with `./scripts/search.sh "query"`.
+2. For an overview, browse `wiki/index.md` and follow the relevant section.
 3. Read relevant pages and compare against current code.
 4. If the synthesis is durable and not obvious, save it in `wiki/synthesis/`.
-5. For saved query results, prepend `wiki/log.md` entry: `## [YYYY-MM-DD] query | Question`.
+5. Give saved results one catalog entry and record a dated query event using the journal command.
 
 ### Lint
 
@@ -267,7 +283,7 @@ Run after ingest and periodically:
 ./scripts/lint.sh
 ```
 
-Checks include broken wiki links, pages missing from `index.md`, trailing newlines, and suspiciously empty pages.
+Lint checks catalog coverage and ownership, local link targets, closed code fences, trailing newlines, log order and archive membership. Code examples inside fences and inline code spans are skipped during link checks. A catalog over 30 KB triggers a warning. Use `./scripts/lint.sh --review` to flag topic pages with a recorded date over a year old or no incoming links from other topic pages. Review warnings are advisory.
 
 ## Images
 

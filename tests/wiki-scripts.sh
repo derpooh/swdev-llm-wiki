@@ -7,6 +7,7 @@ trap 'rm -rf "$fixture"' EXIT
 wiki="$fixture/wiki"
 mkdir -p "$wiki/components" "$fixture/empty-path" "$fixture/failing-rg"
 echo '[Example](components/example.md)' > "$wiki/index.md"
+echo '# Wiki Log' > "$wiki/log.md"
 page="$wiki/components/example.md"
 
 expect_status() {
