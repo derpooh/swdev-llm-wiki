@@ -2,6 +2,7 @@
 import io
 import os
 import re
+import subprocess
 import tarfile
 from functools import lru_cache
 from pathlib import PurePosixPath
@@ -22,13 +23,38 @@ def relative(value):
     return PurePosixPath(value)
 
 
+def credential_token(url, project):
+    if project.isdecimal():
+        raise ValueError("Use a namespace/repository path for Git credentials or set WIKI_GITLAB_TOKEN")
+    path = "/".join(filter(None, [url.path.strip("/"), project + ".git"]))
+    request = f"protocol=https\nhost={url.netloc}\npath={path}\n\n"
+    try:
+        result = subprocess.run(
+            ["git", "-c", "credential.useHttpPath=true", "-c", "credential.interactive=false", "credential", "fill"],
+            input=request, text=True, capture_output=True, timeout=10,
+            env={**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": "false"})
+    except (OSError, subprocess.TimeoutExpired):
+        result = None
+    if result is not None and result.returncode == 0:
+        for line in result.stdout.splitlines():
+            key, _, value = line.partition("=")
+            if key == "password" and value:
+                return value
+    raise ValueError("Set WIKI_GITLAB_TOKEN or configure a Git HTTPS credential for the wiki repository")
+
+
 class GitLab:
     def __init__(self, host, project, token, directory="wiki", target=None, transport=None):
+        if any(ord(c) < 32 or ord(c) == 127 for c in host + project):
+            raise ValueError("Invalid GitLab host or project")
         url = urlsplit(host)
         if url.scheme != "https" or not url.hostname or url.username or url.password or url.query or url.fragment:
             raise ValueError("WIKI_GITLAB_URL must be an HTTPS instance URL without credentials")
-        if not project or not token:
-            raise ValueError("Set WIKI_GITLAB_PROJECT and WIKI_GITLAB_TOKEN")
+        if not project:
+            raise ValueError("Set WIKI_GITLAB_PROJECT")
+        relative(project)
+        if not token:
+            token = credential_token(url, project)
         self.instance_api = host.rstrip("/") + "/api/v4"
         self.http = httpx.Client(base_url=f"{self.instance_api}/projects/{segment(project)}/",
                                  headers={"PRIVATE-TOKEN": token}, timeout=45, transport=transport)

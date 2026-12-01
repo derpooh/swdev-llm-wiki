@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "shared-wiki": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/derpooh/swdev-llm-wiki.git@wiki-mcp-v0.1.0", "wiki-mcp", "serve"]
+    }
+  }
+}

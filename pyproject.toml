@@ -1,0 +1,27 @@
+[build-system]
+requires = ["hatchling>=1.26,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "shared-wiki-mcp"
+version = "0.1.0"
+description = "A stdio adapter for a shared technical wiki"
+requires-python = ">=3.10"
+dependencies = ["mcp>=2.3,<3", "httpx>=0.27,<1", "pydantic>=2,<3"]
+
+[project.scripts]
+wiki-mcp = "shared_wiki_mcp.server:main"
+
+[tool.hatch.build.targets.wheel]
+bypass-selection = true
+
+[tool.hatch.build.targets.wheel.force-include]
+"optional/wiki-mcp/server.py" = "shared_wiki_mcp/server.py"
+"optional/wiki-mcp/proposals.py" = "shared_wiki_mcp/proposals.py"
+"optional/wiki-mcp/gitlab.py" = "shared_wiki_mcp/gitlab.py"
+"scripts/rotate_log.py" = "shared_wiki_mcp/rules/rotate_log.py"
+"scripts/wiki_lint.py" = "shared_wiki_mcp/rules/wiki_lint.py"
+"scripts/wiki_markdown.py" = "shared_wiki_mcp/rules/wiki_markdown.py"
+
+[tool.hatch.build.targets.sdist]
+include = ["/optional/wiki-mcp/*.py", "/scripts/*.py", "/pyproject.toml", "/LICENSE"]
