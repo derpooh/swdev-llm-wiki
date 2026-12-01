@@ -10,10 +10,10 @@ from datetime import date
 from pathlib import Path
 
 from rotate_log import ARCHIVE, LIMIT, journal
-from wiki_markdown import links, prose_lines, target_for
+from wiki_markdown import links, local_path, prose_lines, target_for
 
 
-def lint(root, review, *, repository=None, report=print):
+def lint(root, review, *, repository=None, report=print, stale_days=365):
     failed = False
 
     def error(message):
@@ -64,6 +64,8 @@ def lint(root, review, *, repository=None, report=print):
                     if not target.exists() or (link.wiki and (root not in target.parents or not target.is_file())):
                         kind = "wikilink" if link.wiki else "Markdown link"
                         error(f"{path}:{number}: broken {kind}: {link.destination}")
+                    elif link.wiki and any(part in (".", "..", "") for part in local_path(link.destination).split("/")):
+                        error(f"{path}:{number}: use a wiki-root-relative path: {link.destination}")
                     if path in catalogs and link.entry:
                         entries[target].append((path, number))
                     if path in topics and target != path:
@@ -73,8 +75,8 @@ def lint(root, review, *, repository=None, report=print):
                     if updated:
                         try:
                             age = date.today() - date.fromisoformat(updated[1])
-                            if age.days > 365:
-                                report(f"[WARN] {path}:{number}: recorded date is over a year old")
+                            if age.days > stale_days:
+                                report(f"[WARN] {path}:{number}: recorded date is over {stale_days} days old")
                         except ValueError:
                             report(f"[WARN] {path}:{number}: invalid review date {updated[1]}")
             if path == log or path in archives:
@@ -124,11 +126,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("wiki", type=Path, nargs="?", default=Path("wiki"))
     parser.add_argument("--review", action="store_true", help="flag older pages and uncited topics")
+    parser.add_argument("--stale-days", type=int, help="enable review with this age threshold in days (default 365)")
     args = parser.parse_args()
+    if args.stale_days is not None and args.stale_days < 0:
+        parser.error("--stale-days must be nonnegative")
     if not args.wiki.is_dir():
         parser.exit(1, f"[ERROR] wiki path not found: {args.wiki}\n")
     try:
-        return lint(args.wiki.resolve(), args.review)
+        return lint(args.wiki.resolve(), args.review or args.stale_days is not None,
+                    stale_days=365 if args.stale_days is None else args.stale_days)
     except OSError as exc:
         print(f"[ERROR] {exc}", file=sys.stderr)
         return 1

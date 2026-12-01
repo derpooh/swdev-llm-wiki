@@ -285,7 +285,7 @@ Run after ingest and periodically:
 ./scripts/lint.sh
 ```
 
-Lint checks catalog coverage and ownership, local link targets, closed code fences, trailing newlines, log order and archive membership. Code examples inside fences and inline code spans are skipped during link checks. A catalog over 30 KB triggers a warning. Use `./scripts/lint.sh --review` to flag topic pages with a recorded date over a year old or no incoming links from other topic pages. Review warnings are advisory.
+Lint checks catalog coverage and ownership, local link targets, closed code fences, trailing newlines, log order and archive membership. Code examples inside fences and inline code spans are skipped during link checks. A catalog over 30 KB triggers a warning. Use `./scripts/lint.sh --review` to flag topic pages with a recorded date over a year old or no incoming links from other topic pages. Use `./scripts/lint.sh --stale-days 90` to review with a different age threshold. Write wikilinks from the wiki root without dot segments. Relative Markdown links to evidence may use `../`. Review warnings are advisory.
 
 #### Thematic review
 

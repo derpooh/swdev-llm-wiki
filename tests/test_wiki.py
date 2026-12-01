@@ -117,6 +117,17 @@ class WikiTests(unittest.TestCase):
         self.assertNotIn("queue.md:3:", message)
         self.assertNotIn("queue.md:4:", message)
 
+    def test_custom_review_threshold_and_wikilink_paths(self):
+        self.index.write_text("- [Queue](components/queue.md)\n")
+        day = date.today() - timedelta(days=30)
+        self.page.write_text(f"# Queue\n*Updated: {day} | source: test*\n[[components/queue#Retry|policy]]\n")
+        self.assertIn("over 29 days old", self.lint("--stale-days", "29"))
+        self.assertNotIn("days old", self.lint("--stale-days", "30"))
+        self.assertIn("nonnegative", self.lint("--stale-days", "-1", status=2))
+        with self.page.open("a") as page:
+            page.write("[[components/../components/queue]] and [Queue](../components/queue.md)\n")
+        self.assertIn("queue.md:4: use a wiki-root-relative path", self.lint(status=1))
+
     def test_rotation_threshold_archives_and_retry(self):
         day = date(2026, 3, 15)
         entries = [f"## [{day - timedelta(days=i)}] ingest | Event {i}\n\nBody {i}.\n" for i in range(21)]
@@ -167,7 +178,7 @@ class WikiTests(unittest.TestCase):
         self.index.write_text("[Queue](components/queue.md)\n")
         self.page.write_text("# Queue\n\n*Updated: 2000-01-01 | source: test*\n")
         review = self.lint("--review")
-        self.assertIn("recorded date is over a year old", review)
+        self.assertIn("recorded date is over 365 days old", review)
         self.assertIn("no incoming link", review)
 
     def test_invalid_log_preserves_files(self):

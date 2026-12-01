@@ -67,12 +67,16 @@ def links(line):
         yield Link(definition["angle"] or definition["bare"], False, False)
 
 
+def local_path(raw):
+    path = unquote(re.split(r"[?#]", raw, maxsplit=1)[0])
+    return re.sub(r"\\([^\w\s])", r"\1", path)
+
+
 def target_for(link, source, root):
     raw = link.destination
     if REMOTE.match(raw) or raw.startswith(("#", "?")):
         return None
-    path = unquote(re.split(r"[?#]", raw, maxsplit=1)[0])
-    path = re.sub(r"\\([^\w\s])", r"\1", path)
+    path = local_path(raw)
     if not path:
         return None
     if link.wiki and not path.endswith(".md"):
