@@ -2,6 +2,7 @@
 *.log
 .idea/
 .vscode/
+.obsidian/
 
 # Optional local/search caches
 .qmd/

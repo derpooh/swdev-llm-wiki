@@ -52,12 +52,20 @@ With the same settings in the shell, run the following diagnostics from the temp
 
 `doctor` reads the configured branch and wiki index. `doctor --write` also checks the reported role, token scope and project archive status without creating a branch. A successful proposal verifies the effective write policy. For an upgrade, switch the template checkout to the intended revision, reinstall with `pip install --upgrade -r optional/wiki-mcp/requirements.txt` in the same environment, rerun the self-test and restart the client connection.
 
+### Share a launcher across checkouts
+
+The template ships the adapter as a script. If per-user checkouts and absolute paths discourage contributors, a team can package the adapter with its lint and rotation helpers and expose a `wiki-mcp` console command. For that package, a shared `.mcp.json` can launch `uvx --from 'git+https://<host>/<group>/<package>.git@<release-tag>' wiki-mcp serve`. Bump the package version and create a new tag for each published change, then update the pin in the shared configuration. Each contributor still supplies their own credentials.
+
+The adapter reads its token from `WIKI_GITLAB_TOKEN`. A team launcher can use `git credential fill` for the configured GitLab HTTPS host and repository path if its credential helper stores a token with the necessary API scope. Pass the token to the server through its environment and keep it out of the shared config and logs.
+
 ## Try One Correction
 
 1. Call `wiki_read()` for the root index. Use `wiki_list` to browse paths or `wiki_search` to find literal text. Call `wiki_read("components/queue-retries.md")` before editing that page. It returns the content, the owning index, the current row and a revision. Reading a new path returns null content and a revision for creation.
 2. Call `wiki_propose` with a fresh UUID in `request_id`, a list of `pages`, and one dated journal `event`. Each edit takes the wiki-relative `path`, the returned `revision`, and the complete Markdown `content` ending with a newline. Supply `catalog_row` for a new page or a revised description. Omit it to keep an existing row. For a root catalog, a row can start with `- [Queue retries](components/queue-retries.md)`. In `components/index.md`, use `- [Queue retries](queue-retries.md)`.
 3. Give the event a heading such as `## [YYYY-MM-DD] ingest | Queue retry behavior`, using the actual date, followed by a short explanation and a link relative to the journal. The server prepares the edits against the current target, runs the template linter, then publishes the complete change as one commit on a proposal branch. If another author changed a page or its catalog row, reread the named page and reconcile the edit. If a request times out, retry with its original UUID and identical payload. This also recovers a commit whose MR creation was interrupted.
 4. Review the diff at the returned `web_url`. Merge in GitLab, or explicitly call `wiki_merge(iid, expected_sha)` with the head SHA you reviewed. `when_ready=true` asks GitLab to enable auto-merge and can merge immediately if checks already pass. The server reads the MR again after the request. Use `wiki_status(iid)` to follow an open or queued request. Confirm `state` is `merged`, then read the page again on the target branch. [GitLab merge request API](https://docs.gitlab.com/api/merge_requests/#merge-a-merge-request)
+
+If an open MR develops a journal or catalog conflict, retrying its request ID returns that same MR. To replace it, close the stale MR, reread the affected pages on the target branch, reconcile the intended edits, and call `wiki_propose` with a new request ID. This rebuilds the catalog and journal against the current target. Review the new diff and use its head SHA for the merge.
 
 ## Repository Requirements
 
