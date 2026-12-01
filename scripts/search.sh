@@ -16,6 +16,11 @@ if [ ! -d "$WIKI" ]; then
   exit 1
 fi
 
+if ! command -v rg >/dev/null 2>&1; then
+  echo "[ERROR] Install ripgrep and make sure rg is on PATH." >&2
+  exit 127
+fi
+
 rg --type md -l "$QUERY" "$WIKI" | while IFS= read -r file; do
   echo "=== $file ==="
   rg -n --context 2 "$QUERY" "$file"

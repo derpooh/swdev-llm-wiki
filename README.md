@@ -8,6 +8,8 @@ An LLM Wiki is durable project memory stored as plain Markdown in the repository
 
 ## Quick Start
 
+Install ripgrep so the wiki scripts can run `rg` from your shell.
+
 Copy or clone this template into your project, then run:
 
 ```sh

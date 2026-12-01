@@ -17,6 +17,11 @@ if [ ! -d "$WIKI" ]; then
   exit "$STATUS"
 fi
 
+if ! command -v rg >/dev/null 2>&1; then
+  echo "[ERROR] Install ripgrep and make sure rg is on PATH." >&2
+  exit 127
+fi
+
 INDEX="$WIKI/index.md"
 
 if [ ! -f "$INDEX" ]; then
@@ -26,9 +31,15 @@ else
 fi
 
 check_wikilinks() {
-  local found=0
+  local matches scan_status=0
+  matches="$(rg -n -o --glob '*.md' '\[\[[^]]+\]\]' -- "$WIKI")" || scan_status=$?
+  case "$scan_status" in
+    0) ;;
+    1) ok "no wikilinks found"; return ;;
+    *) error "could not scan wikilinks in $WIKI (rg exited with $scan_status)"; return ;;
+  esac
+
   while IFS= read -r match; do
-    found=1
     local file="${match%%:*}"
     local rest="${match#*:}"
     local link="${rest#*[[}"
@@ -46,13 +57,8 @@ check_wikilinks() {
     if [ ! -f "$target" ]; then
       error "broken wikilink in $file: [[$link]] -> $target"
     fi
-  done < <(rg -n -o '\[\[[^]]+\]\]' "$WIKI" --glob '*.md' 2>/dev/null)
-
-  if [ "$found" -eq 0 ]; then
-    ok "no wikilinks found"
-  else
-    ok "wikilinks checked"
-  fi
+  done <<< "$matches"
+  ok "wikilinks checked"
 }
 
 check_index_entries() {
