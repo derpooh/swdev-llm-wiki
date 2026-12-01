@@ -231,12 +231,21 @@ Use after a closed bug, non-trivial feature, debug session, build/deploy issue, 
 Flow:
 
 1. Read source context: code, issue, plan, commit, investigation notes, or conversation.
-2. Decide page type.
+2. Choose a page type for durable findings. If nothing warrants an update, stop and briefly explain why.
 3. Create or update pages.
 4. Update `wiki/index.md`.
 5. Prepend `wiki/log.md` entry: `## [YYYY-MM-DD] ingest | Title`.
 6. Add relevant wiki links.
 7. Run `./scripts/lint.sh`.
+
+#### Recording a verification result
+
+When a check helps settle a decision, record the revision, environment, and conditions that affected the result. Describe what was tried and what the affected user or system observed. Cite the evidence and say which conclusion it supports and what remains untested. If later work changes the behavior, add a dated link from the original report to the current description.
+
+Ask **“Where will someone need this result when making the next decision?”** If the decision is likely to recur, link to the finding from the plan, component page, or test guide used at that point. For a rejected option, include the reason and the conditions that would justify another trial.
+
+- **Accepted option.** In a staging check on version 2.4, the server stored an upload and the client lost the response. The client retried with the same request key. The recipient still saw one file. The retry test guide links to this check so future changes verify the recipient's file count.
+- **Rejected option.** A prototype used the filename to detect duplicate uploads. When two different files had the same name, the recipient saw only the first one. The upload plan records the collision. Revisit the option if each distinct upload gets a unique name that stays the same across retries.
 
 ### Query
 

@@ -1,5 +1,13 @@
 # Adapting to Projects
 
+## Upgrade an Existing Wiki
+
+`scripts/init.sh` skips installed scripts and schemas and regenerates the startup request. Apply these changes directly from an updated copy of the template.
+
+1. Copy `scripts/lint.sh` and `scripts/search.sh` over their installed copies, or merge the changes if you customized them. Run `rg --version` to confirm ripgrep is on your path.
+2. Merge the **Ingest** section of `WIKI_SCHEMA.md` into your wiki's `schema.md`, keeping your local paths and ticket prefix. If you keep a separate ingest prompt, merge `prompts/ongoing-ingest.md` into that copy too.
+3. From the project root, run `./scripts/lint.sh wiki` and `./scripts/search.sh 'Recording a verification result' wiki`. Use your wiki directory in both commands. The search should find the updated schema.
+
 ## Wiki Path
 
 Default wiki path is `wiki/`. If the target project already uses that path, choose a different path with:
