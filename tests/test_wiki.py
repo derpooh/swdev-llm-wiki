@@ -67,6 +67,15 @@ class WikiTests(unittest.TestCase):
         self.index.write_text("See [Queue](components/queue.md) for context.\n")
         self.assertIn("missing catalog entry", self.lint(status=1))
 
+    def test_personal_vault_ignore_rule(self):
+        ignore = self.project / ".gitignore"
+        self.assertEqual(ignore.read_bytes(), b".obsidian/\n")
+        ignore.write_bytes(b"build/\r\n*.local")
+        for _ in range(2):
+            self.command(ROOT / "scripts/init.sh", "--target", self.project, "--wiki-path",
+                         self.wiki.name, "--mode", "template", "--agents", "no")
+        self.assertEqual(ignore.read_bytes(), b"build/\r\n*.local\r\n.obsidian/\r\n")
+
     def test_section_indexes_and_supporting_links(self):
         self.page.write_text("# Queue\n")
         nested = self.page.parent / "workers"

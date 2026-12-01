@@ -80,6 +80,23 @@ mkdir -p "$DEST/$WIKI" "$DEST/$WIKI/architecture" "$DEST/$WIKI/issues" "$DEST/$W
 
 touch "$DEST/$WIKI/architecture/.gitkeep" "$DEST/$WIKI/issues/.gitkeep" "$DEST/$WIKI/components/.gitkeep" "$DEST/$WIKI/quirks/.gitkeep" "$DEST/$WIKI/decisions/.gitkeep" "$DEST/$WIKI/synthesis/.gitkeep"
 
+python3 - "$DEST/.gitignore" <<'PYTHON'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+if path.is_symlink():
+    print("[WARN] Add .obsidian/ to the repository's managed ignore rules.")
+else:
+    existing = path.read_bytes() if path.exists() else b""
+    if b".obsidian/" not in existing.splitlines():
+        newline = b"\r\n" if b"\r\n" in existing else b"\n"
+        with path.open("ab") as rules:
+            if existing and not existing.endswith(b"\n"):
+                rules.write(newline)
+            rules.write(b".obsidian/" + newline)
+PYTHON
+
 copy_if_missing() {
   local src="$1"
   local dst="$2"
