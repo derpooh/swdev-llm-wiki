@@ -176,7 +176,7 @@ class Wiki:
                                     "file_path": path.relative_to(repository).as_posix(), "content": data.decode()})
         return actions
 
-    def propose(self, request_id, pages, event):
+    def propose(self, request_id, pages, event, *, auto_merge=False):
         branch = f"wiki-mcp/{UUID(request_id).hex}"
         prefix, entries = journal(event, "event")
         if prefix.strip() or len(entries) != 1:
@@ -191,13 +191,25 @@ class Wiki:
         marker = "Wiki-Request: " + fingerprint
         api = self.backend
 
+        def finish(mr):
+            state = api.status(mr["iid"])
+            if not auto_merge or state["state"] != "opened":
+                return state
+            if state.get("auto_merge_enabled") or state.get("merge_when_pipeline_succeeds"):
+                return state
+            if not state.get("sha"):
+                return state
+            if not (mr.get("description") or "").endswith("\nWiki-Head: " + state["sha"]):
+                raise ValueError("Auto-merge needs the original proposal head. Review this MR explicitly.")
+            return api.merge(mr["iid"], state["sha"], when_ready=True)
+
         def existing_mr():
             mr = api.find_mr(project, branch, target)
             if mr is None:
                 return None
             if marker not in (mr.get("description") or "").splitlines():
                 raise ValueError("This request ID already belongs to a different proposal")
-            return api.status(mr["iid"])
+            return finish(mr)
 
         existing = existing_mr()
         if existing:
@@ -209,7 +221,7 @@ class Wiki:
             if api.branch(target)["commit"]["id"] != base:
                 raise ValueError("The target branch advanced during preparation. Retry this request.")
             try:
-                api.api("POST", "repository/commits", json={"branch": branch, "start_sha": base,
+                commit = api.api("POST", "repository/commits", json={"branch": branch, "start_sha": base,
                         "commit_message": title + "\n\n" + marker, "actions": actions})
             except httpx.HTTPError:
                 # Another attempt may already have published this exact commit.
@@ -218,8 +230,9 @@ class Wiki:
                     raise
         if saved and marker not in saved["commit"]["message"].splitlines():
             raise ValueError("The proposal branch has different changes. Use a new request ID.")
+        head = saved["commit"]["id"] if saved else commit["id"]
         paths = "\n".join(f"- `{api.directory / p.path}`" for p in pages)
-        description = f"{event.strip()}\n\n## Pages\n\n{paths}\n\n{marker}"
+        description = f"{event.strip()}\n\n## Pages\n\n{paths}\n\n{marker}\nWiki-Head: {head}"
         try:
             mr = api.api("POST", "merge_requests", json={"source_branch": branch, "target_branch": target,
                         "title": title, "description": description, "remove_source_branch": True})
@@ -228,4 +241,4 @@ class Wiki:
             if existing:
                 return existing
             raise
-        return api.status(mr["iid"])
+        return finish(mr)

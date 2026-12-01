@@ -60,9 +60,9 @@ def server(get_wiki=configured_wiki):
         return get_wiki().read(path)
 
     @app.tool()
-    def wiki_propose(request_id: str, pages: list[PageEdit], event: str) -> dict:
-        """Open one MR with pages, catalog and journal. Read each path first. Retry using the same UUID and payload."""
-        return get_wiki().propose(request_id, pages, event)
+    def wiki_propose(request_id: str, pages: list[PageEdit], event: str, auto_merge: bool = False) -> dict:
+        """Open a wiki MR after reading each page. Set auto_merge to request publication when project rules allow it."""
+        return get_wiki().propose(request_id, pages, event, auto_merge=auto_merge)
 
     @app.tool()
     def wiki_status(iid: int) -> dict:
