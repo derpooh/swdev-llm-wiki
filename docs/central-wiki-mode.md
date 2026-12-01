@@ -28,6 +28,8 @@ If contributors want the same check in a local Git hook, inspect `git config --g
 
 ## Count Wiki Contributors
 
+Initialization installs a commented `.mailmap` at the repository root when one is missing. For an existing wiki, copy the starter file or add the relevant aliases to the mapping already used by the repository.
+
 From the repository root, run `git shortlog -sne --no-merges --since="90 days ago" HEAD -- wiki/` to see who authored wiki commits in the last 90 days. Use your actual wiki path, or omit `-- wiki/` if the whole repository is the wiki. In the root `.mailmap`, a line such as `Alex Example <current@example.org> <former@example.org>` maps the old identity to the current one. Count the distinct human authors in the resulting list. Shared accounts can hide individual contributors. Use a thematic review to assess the accuracy of the pages.
 
 ## Which Component Deploys First?

@@ -48,6 +48,14 @@ class WikiTests(unittest.TestCase):
         self.assertEqual(prompt.read_text(), "Review the local release configuration.\n")
         self.lint()
 
+    def test_mailmap_preserves_local_authors(self):
+        mapping = self.project / ".mailmap"
+        self.assertEqual(mapping.read_bytes(), (ROOT / ".mailmap").read_bytes())
+        mapping.write_text("Author <current@example.org> <old@example.org>\n")
+        self.command(ROOT / "scripts/init.sh", "--target", self.project, "--wiki-path",
+                     self.wiki.name, "--mode", "template", "--agents", "no")
+        self.assertEqual(mapping.read_text(), "Author <current@example.org> <old@example.org>\n")
+
     def test_fresh_install_and_flat_catalog(self):
         self.lint()
         self.assertRegex(self.log.read_text(), r"## \[\d{4}-\d\d-\d\d\] init \| Initial setup")
