@@ -1,0 +1,2 @@
+# Add one line per alternate commit identity. Use identities from git shortlog -sne HEAD.
+# Contributor Name <current@example.org> <former@example.org>

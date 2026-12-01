@@ -107,6 +107,7 @@ sys.stdout.write(text)
 PYTHON
 }
 
+copy_if_missing "$ROOT/.mailmap" "$DEST/.mailmap"
 copy_if_missing "$ROOT/wiki/index.md" "$DEST/$WIKI/index.md"
 copy_if_missing "$ROOT/prompts/lint.md" "$DEST/$WIKI/.lint-request.md"
 if [ -e "$DEST/$WIKI/log.md" ]; then
