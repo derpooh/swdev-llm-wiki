@@ -285,6 +285,12 @@ Run after ingest and periodically:
 
 Lint checks catalog coverage and ownership, local link targets, closed code fences, trailing newlines, log order and archive membership. Code examples inside fences and inline code spans are skipped during link checks. A catalog over 30 KB triggers a warning. Use `./scripts/lint.sh --review` to flag topic pages with a recorded date over a year old or no incoming links from other topic pages. Review warnings are advisory.
 
+#### Thematic review
+
+Use `prompts/lint.md` when a component change affects guidance on several pages, two pages disagree about the same behavior, or a recurring symptom calls an earlier conclusion into question. In an initialized repository, ask the agent to follow `wiki/.lint-request.md` and name the topic and revision to check. The agent compares claims with primary sources. A warning from `scripts/lint.sh --review` can help select a topic.
+
+For example, after a retry default changes, check the component page and the recovery guide against the configuration for the new release. If an incident report accurately describes the old default, keep that finding and add a dated link to the current guidance.
+
 ## Images
 
 If an image, screenshot, diagram, or design artifact is important, process it during ingest with a vision-capable model and store the textual interpretation in the relevant wiki page. Do not make wiki correctness depend on binary files.

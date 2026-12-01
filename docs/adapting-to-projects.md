@@ -27,6 +27,12 @@ python3 -B scripts/rotate_log.py wiki
 ./scripts/lint.sh wiki
 ```
 
+### Add thematic review to an existing installation
+
+Copy the template's `prompts/lint.md` to `.lint-request.md` inside your wiki directory. Merge any local edits if the destination already exists. Copy **Operations → Lint → Thematic review** from `WIKI_SCHEMA.md` into your local `schema.md` and adapt the wiki path. Commit the prompt and schema together.
+
+To try it, ask the agent to follow the installed prompt for one changed behavior and name the revision to check.
+
 ## Wiki Path
 
 Default wiki path is `wiki/`. If the target project already uses that path, choose a different path with:
