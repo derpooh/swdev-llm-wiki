@@ -24,7 +24,7 @@ Run `./scripts/lint.sh wiki` in the shared checkout to check its catalog, local 
 
 Choose who can verify the substance of a change. For a routine correction already checked by a source owner, auto-merge after the required checks pass can shorten the time two proposals compete for the same journal. A second reviewer who cannot inspect the evidence adds little assurance. An LLM checking claims in CI would need read access to each cited private repository. Keep that verification with the source owner when access is restricted, and request human review for disputed claims or changes to release guidance.
 
-If contributors want the same check in a local Git hook, inspect `git config --get core.hooksPath` before choosing its location. Use the team's existing hook installation and update process.
+Wiki initialization leaves Git hooks under the host repository's control. A clone does not activate repository-supplied hooks automatically. A separate wiki hook would add a setup step for every author, could drift between machines, and could displace an existing hook manager through `core.hooksPath`. Run the wiki linter directly during ingest or in the repository's existing checks. Teams that already manage hooks can inspect `git config --get core.hooksPath` and add the lint command through their existing installation and update process.
 
 ## Count Wiki Contributors
 
