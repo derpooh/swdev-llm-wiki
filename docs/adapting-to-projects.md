@@ -4,9 +4,15 @@
 
 `scripts/init.sh` skips installed scripts and schemas and regenerates the startup request. Apply these changes directly from an updated copy of the template.
 
-1. Copy `scripts/lint.sh` and `scripts/search.sh` over their installed copies, or merge the changes if you customized them. Run `rg --version` to confirm ripgrep is on your path.
-2. Merge the **Ingest** section of `WIKI_SCHEMA.md` into your wiki's `schema.md`, keeping your local paths and ticket prefix. If you keep a separate ingest prompt, merge `prompts/ongoing-ingest.md` into that copy too.
-3. From the project root, run `./scripts/lint.sh wiki` and `./scripts/search.sh 'Recording a verification result' wiki`. Use your wiki directory in both commands. The search should find the updated schema.
+1. Check `rg --version` and `python3 --version` (3.8 or later). Copy `lint.sh`, `search.sh`, `wiki_lint.py`, `wiki_markdown.py` and `rotate_log.py` together into your project's `scripts/` directory. Merge any local script customizations.
+2. Merge **Catalog**, **Journal**, **Cross-References**, **Definition of Done**, and **Operations** from `WIKI_SCHEMA.md` into your local schema. Update your agent guide and merge `prompts/ongoing-ingest.md` into any locally saved ingest prompt. Keep your local paths and ticket prefix.
+3. Give each topic one linked row and consolidate competing descriptions. Keep the existing flat index, or move a section's rows to its own `index.md`, fix their relative links, and put one link to the section in the parent index. Preserve event details in the log.
+4. In `log.md`, check that event headings use real dates and run newest first. Replace any legacy `[YYYY-MM-DD]` sample with the actual date, or remove the unused sample. Keep historical entry bodies. Run the commands below from the project root, substituting your wiki directory. Review the diff and commit the indexes, active log, archives and scripts together.
+
+```sh
+python3 -B scripts/rotate_log.py wiki
+./scripts/lint.sh wiki
+```
 
 ## Wiki Path
 
@@ -47,12 +53,11 @@ The init script does not overwrite an existing `AGENTS.md` silently. It writes a
 
 Commit:
 
-- `wiki/index.md`
-- `wiki/log.md`
+- the root and section indexes
+- the recent log and its monthly archives
 - wiki pages
 - `wiki/schema.md`
-- `scripts/lint.sh`
-- `scripts/search.sh`
+- the installed shell scripts and their Python helpers
 - `AGENTS.md` or merged snippet
 
 Do not commit generated search indexes, scratch files, local caches, or one-off raw dumps.

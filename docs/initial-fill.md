@@ -26,7 +26,7 @@ For mature projects, 8-14 concise pages can be appropriate.
 
 ## Quality Criteria
 
-- `index.md` lists every page.
+- Each topic page has one row in its owning catalog.
 - `log.md` has an init/ingest entry.
 - Pages cite source context at the bottom.
 - Runtime pages include verification notes.

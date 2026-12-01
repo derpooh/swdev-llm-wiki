@@ -13,6 +13,6 @@ Create durable wiki pages for:
 
 Do not copy full documents into the wiki. Preserve stable knowledge and cite source docs at the bottom of each page.
 
-Update wiki/index.md and wiki/log.md.
+Give each topic one row in its nearest index. Record the dated event with python3 -B scripts/rotate_log.py --add ENTRY_FILE wiki.
 Run scripts/lint.sh.
 Code is the source of truth.

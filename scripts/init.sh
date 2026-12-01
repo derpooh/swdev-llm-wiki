@@ -71,6 +71,11 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEST="$(cd "$TARGET" && pwd)"
 DATE="$(date +%F)"
 
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "[ERROR] Install Python 3.8 or later and make sure python3 is on PATH." >&2
+  exit 127
+fi
+
 mkdir -p "$DEST/$WIKI" "$DEST/$WIKI/architecture" "$DEST/$WIKI/issues" "$DEST/$WIKI/components" "$DEST/$WIKI/quirks" "$DEST/$WIKI/decisions" "$DEST/$WIKI/synthesis" "$DEST/scripts"
 
 touch "$DEST/$WIKI/architecture/.gitkeep" "$DEST/$WIKI/issues/.gitkeep" "$DEST/$WIKI/components/.gitkeep" "$DEST/$WIKI/quirks/.gitkeep" "$DEST/$WIKI/decisions/.gitkeep" "$DEST/$WIKI/synthesis/.gitkeep"
@@ -86,16 +91,41 @@ copy_if_missing() {
   fi
 }
 
+render_template() {
+  python3 - "$1" "$WIKI" "$TICKET_PREFIX" <<'PYTHON'
+import re
+import shlex
+import sys
+from pathlib import Path
+
+source, wiki, ticket = sys.argv[1:]
+text = Path(source).read_text(encoding="utf-8").replace("[PROJ-NNN]", ticket)
+text = re.sub(r"(?<![\w./-])wiki/", lambda _: wiki + "/", text)
+text = re.sub(r"(scripts/(?:lint\.sh|rotate_log\.py)(?: --add \S+)? )wiki\b",
+              lambda match: match[1] + shlex.quote(wiki), text)
+sys.stdout.write(text)
+PYTHON
+}
+
 copy_if_missing "$ROOT/wiki/index.md" "$DEST/$WIKI/index.md"
-copy_if_missing "$ROOT/wiki/log.md" "$DEST/$WIKI/log.md"
+if [ -e "$DEST/$WIKI/log.md" ]; then
+  echo "[SKIP] exists: $DEST/$WIKI/log.md"
+else
+  {
+    cat "$ROOT/wiki/log.md"
+    printf '\n## [%s] init | Initial setup\n\nCreated the wiki catalog and journal.\n' "$DATE"
+  } > "$DEST/$WIKI/log.md"
+  echo "[OK] created: $DEST/$WIKI/log.md"
+fi
 if [ -e "$DEST/$WIKI/schema.md" ]; then
   echo "[SKIP] exists: $DEST/$WIKI/schema.md"
 else
-  sed "s/\[PROJ-NNN\]/$TICKET_PREFIX/g" "$ROOT/WIKI_SCHEMA.md" > "$DEST/$WIKI/schema.md"
+  render_template "$ROOT/WIKI_SCHEMA.md" > "$DEST/$WIKI/schema.md"
   echo "[OK] created: $DEST/$WIKI/schema.md"
 fi
-copy_if_missing "$ROOT/scripts/lint.sh" "$DEST/scripts/lint.sh"
-copy_if_missing "$ROOT/scripts/search.sh" "$DEST/scripts/search.sh"
+for script in lint.sh search.sh wiki_lint.py wiki_markdown.py rotate_log.py; do
+  copy_if_missing "$ROOT/scripts/$script" "$DEST/scripts/$script"
+done
 chmod +x "$DEST/scripts/lint.sh" "$DEST/scripts/search.sh"
 
 if [ "$CREATE_AGENTS" = "ask" ]; then
@@ -109,14 +139,14 @@ fi
 AGENTS_SNIPPET="$DEST/AGENTS.md.swdev-llm-wiki.patch.md"
 if [ "$CREATE_AGENTS" = "yes" ]; then
   if [ -f "$DEST/AGENTS.md" ]; then
-    sed "s#wiki/#$WIKI/#g; s#wiki/schema.md#$WIKI/schema.md#g" "$ROOT/AGENTS.md" > "$AGENTS_SNIPPET"
+    render_template "$ROOT/AGENTS.md" > "$AGENTS_SNIPPET"
     echo "[WARN] AGENTS.md exists; wrote snippet: $AGENTS_SNIPPET"
   else
-    sed "s#wiki/#$WIKI/#g; s#wiki/schema.md#$WIKI/schema.md#g" "$ROOT/AGENTS.md" > "$DEST/AGENTS.md"
+    render_template "$ROOT/AGENTS.md" > "$DEST/AGENTS.md"
     echo "[OK] created: $DEST/AGENTS.md"
   fi
 elif [ "$CREATE_AGENTS" = "snippet" ]; then
-  sed "s#wiki/#$WIKI/#g; s#wiki/schema.md#$WIKI/schema.md#g" "$ROOT/AGENTS.md" > "$AGENTS_SNIPPET"
+  render_template "$ROOT/AGENTS.md" > "$AGENTS_SNIPPET"
   echo "[OK] wrote AGENTS snippet: $AGENTS_SNIPPET"
 fi
 
@@ -135,7 +165,7 @@ esac
   echo "Ticket prefix: $TICKET_PREFIX"
   echo "Date: $DATE"
   echo
-  cat "$PROMPT_SRC"
+  render_template "$PROMPT_SRC"
 } > "$DEST/$WIKI/.init-request.md"
 
 echo "[OK] wrote: $DEST/$WIKI/.init-request.md"

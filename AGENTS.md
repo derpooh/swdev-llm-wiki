@@ -32,4 +32,4 @@ After a non-trivial task, check whether new knowledge should be preserved:
 - Architecture/product decision -> `wiki/decisions/`
 - Useful synthesis across multiple sources -> `wiki/synthesis/`
 
-Every ingest updates `wiki/index.md` and prepends an entry to `wiki/log.md`.
+Keep one descriptive row per topic in its nearest index. Record each ingest with `python3 -B scripts/rotate_log.py --add ENTRY_FILE wiki`, then run `./scripts/lint.sh wiki`. Commit the page, catalog, log and any monthly archives together.
