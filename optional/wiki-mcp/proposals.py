@@ -1,0 +1,227 @@
+"""Prepare wiki changes against one immutable target revision."""
+import hashlib
+import json
+import re
+import sys
+import unicodedata
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from uuid import UUID
+
+import httpx
+from pydantic import BaseModel
+
+from gitlab import relative
+
+# Use the installed template's rules, never Python files from the remote archive.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+from rotate_log import ARCHIVE, journal, rotation
+from wiki_lint import lint
+from wiki_markdown import links, prose_lines, target_for
+
+
+class PageEdit(BaseModel):
+    path: str
+    revision: str
+    content: str
+    catalog_row: str | None = None
+
+
+def visible_pages(root):
+    return sorted(path for path in root.rglob("*.md") if path.is_file()
+                  and all(not part.startswith(".") for part in path.relative_to(root).parts))
+
+
+def page_path(root, name, *, editing=False):
+    rel = relative(name)
+    if rel.suffix != ".md" or any(part.startswith(".") for part in rel.parts):
+        raise ValueError("Choose a visible Markdown page relative to the wiki root")
+    if editing and (rel.name.casefold() == "index.md" or name.casefold() in {"log.md", "schema.md"}
+                    or ARCHIVE.fullmatch(name.casefold())):
+        raise ValueError(f"{name} is maintained separately from topic pages")
+    return root / rel
+
+
+def is_row(line, index, root, page):
+    return any(link.entry and target_for(link, index, root) == page for link in links(line))
+
+
+def catalog_entry(root, page):
+    ancestors = page.parents
+    if page.name == "index.md" and page.parent != root:
+        ancestors = page.parent.parents
+    for directory in ancestors:
+        index = directory / "index.md"
+        if index.is_file():
+            break
+        if directory == root:
+            raise ValueError("Missing root catalog")
+    lines = index.read_bytes().decode().splitlines(keepends=True)
+    rows = [number - 1 for number, line in prose_lines("".join(lines), index)
+            if is_row(line, index, root, page)]
+    if len(rows) > 1:
+        raise ValueError(f"Resolve duplicate catalog entries for {page.relative_to(root)} first")
+    return index, lines, rows[0] if rows else None
+
+
+def page_info(root, name):
+    page = page_path(root, name)
+    index, lines, row = catalog_entry(root, page)
+    content = page.read_bytes().decode() if page.is_file() else None
+    details = {"path": name, "content": content, "catalog": index.relative_to(root).as_posix(),
+               "catalog_row": None if row is None else lines[row].rstrip("\r\n")}
+    details["revision"] = digest(details)
+    return details
+
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def insert_row(lines, index, page, row, newline):
+    """Keep named sections and their existing Markdown tables intact."""
+    visible = dict(prose_lines("".join(lines), index))
+    section = page.relative_to(index.parent).parts[0].replace("-", " ").casefold()
+    first, last = 0, len(lines)
+    for number, line in visible.items():
+        if line.strip().casefold() == "## " + section:
+            first = number
+            last = next((n - 1 for n, text in visible.items()
+                         if n > number and re.match(r"^#{1,2} ", text)), last)
+            break
+    if row.lstrip().startswith("|"):
+        tables = [n for n, line in visible.items() if first < n <= last
+                  and re.fullmatch(r"\s*\|(?:\s*:?-+:?\s*\|)+\s*", line)]
+        if len(tables) != 1:
+            raise ValueError(f"Use a list entry for {page.name}, or provide a single table in its catalog section")
+        end = tables[0]
+        while end < last and visible.get(end + 1, "").lstrip().startswith("|"):
+            end += 1
+        lines.insert(end, row + newline)
+    else:
+        # Keep a template footer after the new row.
+        if last == len(lines) and any(line.startswith("*Last updated:") for line in lines[first:last]):
+            last = next((n - 1 for n, line in visible.items()
+                         if first < n <= last and line.strip() == "---" and
+                         any(text.startswith("*Last updated:") for text in lines[n:n + 2])), last)
+        lines.insert(last, newline + row + newline + newline)
+
+
+def apply_page(root, edit):
+    page = page_path(root, edit.path, editing=True)
+    index, lines, row = catalog_entry(root, page)
+    if edit.catalog_row is not None:
+        replacement = edit.catalog_row
+        if replacement.splitlines() != [replacement] or not is_row(replacement, index, root, page):
+            raise ValueError(f"Supply one catalog row linking to {edit.path} relative to {index.relative_to(root)}")
+        newline = "\r\n" if any(line.endswith("\r\n") for line in lines) else "\n"
+        if row is None:
+            insert_row(lines, index, page, replacement, newline)
+        else:
+            lines[row] = replacement + newline
+        index.write_bytes("".join(lines).encode())
+    elif row is None:
+        raise ValueError(f"Supply a catalog_row for {edit.path}")
+    page.parent.mkdir(parents=True, exist_ok=True)
+    page.write_bytes(edit.content.encode())
+
+
+class Wiki:
+    def __init__(self, backend):
+        self.backend = backend
+        self.read_revisions = {}
+
+    def target(self):
+        meta = self.backend.project()
+        return meta["id"], self.backend.target or meta["default_branch"]
+
+    def inspect(self, operation):
+        _, target = self.target()
+        head = self.backend.branch(target)["commit"]["id"]
+        with TemporaryDirectory() as temp:
+            root = self.backend.snapshot(head, Path(temp).resolve())
+            return operation(root)
+
+    def read(self, path):
+        info = self.inspect(lambda root: page_info(root, path))
+        self.read_revisions[path] = info["revision"]
+        return info
+
+    def prepare(self, base, pages, event):
+        with TemporaryDirectory() as temp:
+            repository = Path(temp).resolve()
+            root = self.backend.snapshot(base, repository)
+            before = {p: p.read_bytes() for p in visible_pages(root)}
+            for edit in pages:
+                if (self.read_revisions.get(edit.path) != edit.revision
+                        or page_info(root, edit.path)["revision"] != edit.revision):
+                    raise ValueError(f"Read {edit.path} again with wiki_read and reconcile your changes")
+            for edit in pages:
+                apply_page(root, edit)
+            rotation(root, event)
+            if (root / "log.md").read_bytes() == before[root / "log.md"]:
+                raise ValueError("This journal event already exists. Give a new proposal a distinct event.")
+            messages = []
+            if lint(root, False, repository=repository, report=messages.append):
+                raise ValueError("\n".join(m.replace(str(repository) + "/", "") for m in messages if "[ERROR]" in m))
+            actions = []
+            for path in visible_pages(root):
+                data = path.read_bytes()
+                if data != before.get(path):
+                    actions.append({"action": "update" if path in before else "create",
+                                    "file_path": path.relative_to(repository).as_posix(), "content": data.decode()})
+        return actions
+
+    def propose(self, request_id, pages, event):
+        branch = f"wiki-mcp/{UUID(request_id).hex}"
+        prefix, entries = journal(event, "event")
+        if prefix.strip() or len(entries) != 1:
+            raise ValueError("Supply one dated journal event")
+        unique_paths = {unicodedata.normalize("NFC", p.path).casefold() for p in pages}
+        if not pages or len(unique_paths) != len(pages):
+            raise ValueError("Supply at least one edit and include each page once")
+        title = entries[0].body.splitlines()[0].split("|", 1)[1].strip()
+        project, target = self.target()
+        fingerprint = digest({"pages": [p.model_dump() for p in pages], "event": event,
+                              "wiki": str(self.backend.directory), "target": target})
+        marker = "Wiki-Request: " + fingerprint
+        api = self.backend
+
+        def existing_mr():
+            mr = api.find_mr(project, branch, target)
+            if mr is None:
+                return None
+            if marker not in (mr.get("description") or "").splitlines():
+                raise ValueError("This request ID already belongs to a different proposal")
+            return api.status(mr["iid"])
+
+        existing = existing_mr()
+        if existing:
+            return existing
+        saved = api.branch(branch, optional=True)
+        if saved is None:
+            base = api.branch(target)["commit"]["id"]
+            actions = self.prepare(base, pages, event)
+            if api.branch(target)["commit"]["id"] != base:
+                raise ValueError("The target branch advanced during preparation. Retry this request.")
+            try:
+                api.api("POST", "repository/commits", json={"branch": branch, "start_sha": base,
+                        "commit_message": title + "\n\n" + marker, "actions": actions})
+            except httpx.HTTPError:
+                # Another attempt may already have published this exact commit.
+                saved = api.branch(branch, optional=True)
+                if saved is None:
+                    raise
+        if saved and marker not in saved["commit"]["message"].splitlines():
+            raise ValueError("The proposal branch has different changes. Use a new request ID.")
+        paths = "\n".join(f"- `{api.directory / p.path}`" for p in pages)
+        description = f"{event.strip()}\n\n## Pages\n\n{paths}\n\n{marker}"
+        try:
+            mr = api.api("POST", "merge_requests", json={"source_branch": branch, "target_branch": target,
+                        "title": title, "description": description, "remove_source_branch": True})
+        except httpx.HTTPError:
+            existing = existing_mr()
+            if existing:
+                return existing
+            raise
+        return api.status(mr["iid"])
