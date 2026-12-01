@@ -18,7 +18,7 @@ To try a shared wiki with an existing collection, start with one recurring quest
 `scripts/init.sh` skips installed scripts and schemas and regenerates the startup request. Apply these changes directly from an updated copy of the template.
 
 1. Check `rg --version` and `python3 --version` (3.8 or later). Copy `lint.sh`, `search.sh`, `wiki_lint.py`, `wiki_markdown.py` and `rotate_log.py` together into your project's `scripts/` directory. Merge any local script customizations.
-2. Merge **Catalog**, **Journal**, **Cross-References**, **Definition of Done**, and **Operations** from `WIKI_SCHEMA.md` into your local schema. Update your agent guide and merge `prompts/ongoing-ingest.md` into any locally saved ingest prompt. Keep your local paths and ticket prefix.
+2. Merge the introduction to **Page Formats** and the **Catalog**, **Journal**, **Cross-References**, **Definition of Done**, and **Operations** sections from `WIKI_SCHEMA.md` into your local schema. Update your agent guide and merge `prompts/ongoing-ingest.md` into any locally saved ingest prompt. Keep your local paths and ticket prefix.
 3. Give each topic one linked row and consolidate competing descriptions. Keep the existing flat index, or move a section's rows to its own `index.md`, fix their relative links, and put one link to the section in the parent index. Preserve event details in the log.
 4. In `log.md`, check that event headings use real dates and run newest first. Replace any legacy `[YYYY-MM-DD]` sample with the actual date, or remove the unused sample. Keep historical entry bodies. Run the commands below from the project root, substituting your wiki directory. Review the diff and commit the indexes, active log, archives and scripts together.
 
@@ -59,6 +59,14 @@ Add domain-specific directories only when they match the project:
 - `operations/` for infra-heavy repos
 - `security/` for security-sensitive docs
 - `data/` for analytics/ML/data contracts
+
+### From audit to prototype to plan
+
+Suppose a new CSV import must preserve account codes with leading zeros. Keep the audit, prototype result and plan in existing pages, or add `research/`, `benchmarks/` and `plans/` as those collections grow.
+
+1. **Audit.** The research note traces the existing importer from its CSV reader through the preview. The reader already handles quoted fields. Can the whole importer also preserve account codes exactly as entered?
+2. **Prototype.** Import two rows with codes `0042` and `42`. The reader returns two distinct strings, but the preview shows `42` for both after numeric conversion. Record the tested revision, the two input rows and the output at each step. This check covers the preview. Saving the rows still needs a test.
+3. **Plan.** Link the implementation plan to both the audit and the prototype result. Reuse the CSV reader, carry the code column through as text, and make saving and reopening both distinct codes a release check.
 
 ## Existing AGENTS.md
 

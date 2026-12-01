@@ -72,6 +72,8 @@ Do not create wiki pages for:
 
 ## Page Formats
 
+Use the headings below as starting points. You may rename, add, combine or omit sections to fit the question a page answers. Keep the date and source easy to find. For a verified claim, also identify the revision, the conditions tested and the limits of the result.
+
 ### architecture/*.md
 
 ```markdown
