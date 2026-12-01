@@ -115,6 +115,8 @@ Run `scripts/init.sh --help` for options. Defaults:
 
 If the target project already has an `AGENTS.md`, init will not overwrite it silently. It creates a patch snippet instead.
 
+For an installed wiki, follow the [upgrade instructions](docs/adapting-to-projects.md#upgrade-an-existing-wiki).
+
 ## License
 
 MIT License. You can use this template for personal, internal, open-source, or commercial projects; copy it, modify it, redistribute it, and include it in your own repositories. Keep the license notice when redistributing the template itself.
