@@ -9,7 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from uuid import uuid4
 
 import httpx
@@ -240,6 +240,34 @@ class Tests(unittest.TestCase):
         self.fixture.backend.merge(mr["iid"], mr["sha"])
         self.assertEqual(index.read_text().count("[Worker]"), 1)
         self.assertIn("Retry and replay", index.read_text())
+
+    def test_blank_page_content_is_rejected_before_gitlab(self):
+        edit = self.edit()
+        mr = self.wiki.propose(str(uuid4()), [edit], EVENT)
+        self.fixture.backend.merge(mr["iid"], mr["sha"])
+        edit = self.edit().model_dump()
+        get_wiki = Mock(return_value=self.wiki)
+
+        async def exercise():
+            async with Client(server(get_wiki)) as client:
+                for blank in ("", "   ", "\t\r\n\u00a0"):
+                    with self.subTest(content=repr(blank)):
+                        result = await client.call_tool("wiki_propose", {
+                            "request_id": str(uuid4()), "pages": [dict(edit, content=blank)],
+                            "event": EVENT.replace("Worker behavior", "Update worker"), "auto_merge": True})
+                        self.assertTrue(result.is_error)
+                        self.assertIn("Page deletion is not supported", result.content[0].text)
+                get_wiki.assert_not_called()
+
+        asyncio.run(exercise())
+        self.assertEqual((self.fixture.root / self.name).read_bytes(), edit["content"].encode())
+        body = "    indented Markdown  \r\n\r\n"
+        update = PageEdit(**dict(edit, content=body))
+        with self.assertRaisesRegex(ValueError, "Page deletion is not supported"):
+            update.content = " "
+        self.wiki.propose(str(uuid4()), [update], EVENT.replace("Worker behavior", "Indentation"))
+        self.assertIn({"action": "update", "file_path": f"knowledge/{self.name}", "content": body},
+                      self.fixture.actions[-1])
 
     def test_invalid_changes_and_permissions(self):
         edit = self.edit()
