@@ -6,7 +6,9 @@ For an existing central wiki, point the server at its current repository, branch
 
 ## Install and Configure
 
-On the client machine, use a trusted checkout of this template, Python 3.10 or later, and ripgrep. Create a dedicated virtual environment outside the checkout. Run these commands from the template root.
+For a shared client configuration, copy the template's `.mcp.json` to a participating repository. Install uv, Git and ripgrep on the client. Set `WIKI_GITLAB_PROJECT` and, for a private instance, `WIKI_GITLAB_URL` in the client launch environment or its shared server configuration. Run the configured command with `selftest` in place of `serve` to check installation before connecting.
+
+For a source installation, use a trusted checkout of this template, Python 3.10 or later, and ripgrep. Create a dedicated virtual environment outside the checkout. Run these commands from the template root.
 
 ```sh
 python3 -m venv "$HOME/.venvs/wiki-mcp"
@@ -20,7 +22,7 @@ The self-test starts a separate server process, completes the stdio handshake, l
 |---|---|
 | `WIKI_GITLAB_URL` | HTTPS instance URL, including any installation subpath. Defaults to `https://gitlab.com`. |
 | `WIKI_GITLAB_PROJECT` | Required. Numeric project ID or full namespace and repository path. |
-| `WIKI_GITLAB_TOKEN` | Required. A personal access token belonging to the contributor. |
+| `WIKI_GITLAB_TOKEN` | Optional when Git's HTTPS credential helper provides a personal access token. Takes precedence when set. |
 | `WIKI_DIR` | Repository-relative wiki directory. Defaults to `wiki`. Use `.` for a repository whose root is the wiki. |
 | `WIKI_BRANCH` | Branch to read and target for proposals. Defaults to the project's default branch. |
 
@@ -54,9 +56,9 @@ With the same settings in the shell, run the following diagnostics from the temp
 
 ### Share a launcher across checkouts
 
-The template ships the adapter as a script. If per-user checkouts and absolute paths discourage contributors, a team can package the adapter with its lint and rotation helpers and expose a `wiki-mcp` console command. For that package, a shared `.mcp.json` can launch `uvx --from 'git+https://<host>/<group>/<package>.git@<release-tag>' wiki-mcp serve`. Bump the package version and create a new tag for each published change, then update the pin in the shared configuration. Each contributor still supplies their own credentials.
+The shared configuration runs `wiki-mcp` through `uvx --from` at a release tag. Each published change to the adapter or bundled wiki rules needs a new package version and matching immutable Git tag. Update the pin in each client configuration to adopt that release. Fork maintainers can point the same configuration at their own tagged Git repository.
 
-The adapter reads its token from `WIKI_GITLAB_TOKEN`. A team launcher can use `git credential fill` for the configured GitLab HTTPS host and repository path if its credential helper stores a token with the necessary API scope. Pass the token to the server through its environment and keep it out of the shared config and logs.
+Supply a personal access token through `WIKI_GITLAB_TOKEN` or store it as the password in Git's HTTPS credential helper for the wiki repository. The adapter queries the configured host and repository path without prompting. Use a namespace/project path for credential lookup. Numeric project IDs require the environment token. Keep credentials out of shared configuration and logs.
 
 ## Try One Correction
 
@@ -68,6 +70,8 @@ The adapter reads its token from `WIKI_GITLAB_TOKEN`. A team launcher can use `g
 If an open MR develops a journal or catalog conflict, retrying its request ID returns that same MR. To replace it, close the stale MR, reread the affected pages on the target branch, reconcile the intended edits, and call `wiki_propose` with a new request ID. This rebuilds the catalog and journal against the current target. Review the new diff and use its head SHA for the merge.
 
 ## Repository Requirements
+
+A new MR may still be computing its merge status. Read `wiki_status` again before retrying a merge of the same head. A successful request can queue the MR or merge it immediately. Even an HTTP error can arrive after the merge took effect. Use the observed MR state as the outcome. Each proposal has its own UUID-based branch, so a recently deleted branch still visible in a listing does not block the next proposal.
 
 Use a central repository initialized with the template's catalog and journal. The server downloads a commit-pinned repository archive so it can check links to evidence outside the wiki directory. It keeps the latest compressed snapshot in process memory and prepares changes in a temporary directory. Wiki tools expose visible Markdown pages. The snapshot supports regular files and directories, up to 64 MiB compressed, 256 MiB unpacked and 100,000 archive entries. Store large evidence in its source repository and cite the revision. Configure wiki CI to run the linter on the merge result, especially when several proposals change the same catalog or journal.
 

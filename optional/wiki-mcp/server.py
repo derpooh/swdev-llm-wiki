@@ -10,8 +10,12 @@ import httpx
 from mcp import ClientSession, StdioServerParameters, stdio_client
 from mcp.server import MCPServer
 
-from gitlab import GitLab
-from proposals import PageEdit, Wiki, visible_pages
+if __package__:
+    from .gitlab import GitLab
+    from .proposals import PageEdit, Wiki, visible_pages
+else:
+    from gitlab import GitLab
+    from proposals import PageEdit, Wiki, visible_pages
 
 
 @lru_cache(maxsize=1)
@@ -74,7 +78,8 @@ def server(get_wiki=configured_wiki):
 
 
 async def selftest():
-    params = StdioServerParameters(command=sys.executable, args=["-B", str(Path(__file__).resolve()), "serve"])
+    entry = ["-I", "-m", f"{__package__}.server"] if __package__ else [str(Path(__file__).resolve())]
+    params = StdioServerParameters(command=sys.executable, args=["-B", *entry, "serve"])
     async with stdio_client(params) as streams, ClientSession(*streams) as client:
         await client.initialize()
         response = await client.list_tools()
@@ -104,7 +109,7 @@ def doctor(wiki, check_write=False):
         print("Write preflight passed. A successful proposal confirms the effective branch and MR policies.")
 
 
-if __name__ == "__main__":
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", nargs="?", default="serve", choices=["serve", "doctor", "selftest"])
     parser.add_argument("--write", action="store_true", help="also check write prerequisites during doctor")
@@ -121,3 +126,7 @@ if __name__ == "__main__":
             doctor(configured_wiki(), args.write)
     except (httpx.HTTPError, OSError, ValueError, RuntimeError) as exc:
         sys.exit(f"Wiki MCP: {exc}")
+
+
+if __name__ == "__main__":
+    main()

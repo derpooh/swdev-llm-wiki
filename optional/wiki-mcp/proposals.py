@@ -11,10 +11,14 @@ from uuid import UUID
 import httpx
 from pydantic import BaseModel
 
-from gitlab import relative
-
-# Use the installed template's rules, never Python files from the remote archive.
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+# Both forms load rules shipped with the adapter, including during a remote wiki scan.
+if __package__:
+    from .gitlab import relative
+    rules = Path(__file__).with_name("rules")
+else:
+    from gitlab import relative
+    rules = Path(__file__).resolve().parents[2] / "scripts"
+sys.path.insert(0, str(rules))
 from rotate_log import ARCHIVE, journal, rotation
 from wiki_lint import lint
 from wiki_markdown import links, prose_lines, target_for

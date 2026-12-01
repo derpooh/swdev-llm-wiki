@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from uuid import uuid4
 
 import httpx
@@ -244,6 +245,25 @@ class Tests(unittest.TestCase):
         self.assertIn("Repository and wiki readable", output.getvalue())
         self.assertIn("Write preflight passed", output.getvalue())
         self.assertEqual(self.fixture.actions, [])
+
+    def test_scoped_credential_lookup(self):
+        with patch("gitlab.subprocess.run") as fill:
+            fill.return_value = subprocess.CompletedProcess([], 0, "username=author\npassword=test-only\n", "")
+            client = GitLab("https://git.example.invalid/sub", "group/wiki", "provided")
+            fill.assert_not_called()
+            self.assertEqual(client.http.headers["PRIVATE-TOKEN"], "provided")
+            client = GitLab("https://git.example.invalid/sub", "group/wiki", "")
+            self.assertEqual(client.http.headers["PRIVATE-TOKEN"], "test-only")
+            self.assertEqual(fill.call_args.kwargs["input"],
+                             "protocol=https\nhost=git.example.invalid\npath=sub/group/wiki.git\n\n")
+            fill.return_value = subprocess.CompletedProcess([], 1, "", "private diagnostic")
+            with self.assertRaisesRegex(ValueError, "Set WIKI_GITLAB_TOKEN"):
+                GitLab("https://git.example.invalid", "group/wiki", "")
+            calls = fill.call_count
+            for project in ("42", "group/wiki\nother=value"):
+                with self.assertRaises(ValueError):
+                    GitLab("https://git.example.invalid", project, "")
+            self.assertEqual(fill.call_count, calls)
 
     def test_stdio_workflow(self):
         async def exercise():
