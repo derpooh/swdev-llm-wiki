@@ -144,6 +144,18 @@ class Tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "different proposal"):
             self.wiki.propose(key, [edit], EVENT.replace("result", "change"))
 
+    def test_proposal_can_request_auto_merge(self):
+        key, edit = str(uuid4()), self.edit()
+        queued = self.wiki.propose(key, [edit], EVENT, auto_merge=True)
+        self.assertEqual(queued["state"], "opened")
+        self.assertTrue(queued["merge_when_pipeline_succeeds"])
+        self.assertEqual(self.wiki.propose(key, [edit], EVENT, auto_merge=True), queued)
+        self.assertEqual(len(self.fixture.actions), 1)
+        mr = self.fixture.mrs[queued["iid"]]
+        mr.update(merge_when_pipeline_succeeds=False, sha="manually-updated")
+        with self.assertRaisesRegex(ValueError, "original proposal head"):
+            self.wiki.propose(key, [edit], EVENT, auto_merge=True)
+
     def test_stale_create_update_and_unread_revision(self):
         edit = self.edit()
         other = Wiki(self.fixture.backend)
