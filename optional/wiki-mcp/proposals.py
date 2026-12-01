@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from uuid import UUID, uuid5
 
 import httpx
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 # Both forms load rules shipped with the adapter, including during a remote wiki scan.
 if __package__:
@@ -24,11 +24,18 @@ from wiki_lint import lint
 from wiki_markdown import links, prose_lines, target_for
 
 
-class PageEdit(BaseModel):
+class PageEdit(BaseModel, validate_assignment=True):
     path: str
     revision: str
     content: str
     catalog_row: str | None = None
+
+    @field_validator("content")
+    @classmethod
+    def require_page_content(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Page deletion is not supported. Supply nonblank Markdown content.")
+        return value
 
 
 def visible_pages(root):
