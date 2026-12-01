@@ -103,6 +103,8 @@ For small and medium wikis, `rg` is enough. For large wikis, consider a separate
 
 ## Adapting
 
+If several repositories contribute to one product, decide where readers will look for an answer and where they can correct it. See [Choose where the wiki lives](docs/adapting-to-projects.md#choose-where-the-wiki-lives).
+
 Run `scripts/init.sh --help` for options. Defaults:
 
 - wiki path: `wiki`
