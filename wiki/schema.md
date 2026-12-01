@@ -202,6 +202,8 @@ Free-form durable answers are allowed. Always include date and sources/context a
 
 ## Cross-References
 
+Keep essential content readable as plain Markdown in a repository browser. Use ordinary links and images for embeds, and headings or blockquotes for callouts. Write conclusions and lists directly on the page so readers can understand them without Dataview queries, editor tags or frontmatter properties.
+
 - Wikilinks resolve from the wiki root. For example, `[[components/queue#Retries|retry behavior]]` points to `components/queue.md`.
 - Relative Markdown links resolve from the file containing them and can point to pages, source code or result files. Catalog rows use inline Markdown links.
 - File names are kebab-case and descriptive.

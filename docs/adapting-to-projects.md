@@ -49,7 +49,9 @@ Then keep `AGENTS.md`, scripts, and schema references consistent.
 
 ### Edit the wiki in Obsidian
 
-Open the wiki directory itself as the vault. In **Settings → Files and links**, enable **Use Wikilinks** and set **New link format** to **Absolute path in vault**. A link such as `[[components/queue#Retries|retry policy]]` then resolves from any topic page. Keep catalog rows in the schema's Markdown link format. Add `.obsidian/` to the destination repository's `.gitignore` to keep personal vault settings local.
+Open the wiki directory itself as the vault. In **Settings → Files and links**, enable **Use Wikilinks** and set **New link format** to **Absolute path in vault**. A link such as `[[components/queue#Retries|retry policy]]` then resolves from any topic page. Keep catalog rows in the schema's Markdown link format. Initialization adds `.obsidian/` to the destination's ignore rules. Existing wikis can add the rule manually or rerun initialization. Keep personal workspace and editor settings local.
+
+For a central wiki managed through MCP, use a local vault as a read-only view. Submit changes with `wiki_propose` so the server can check revisions and publish the page, catalog and journal together.
 
 ## Ticket Prefix
 
