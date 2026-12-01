@@ -6,7 +6,7 @@ import sys
 import unicodedata
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from uuid import UUID
+from uuid import UUID, uuid5
 
 import httpx
 from pydantic import BaseModel
@@ -151,7 +151,65 @@ class Wiki:
         self.read_revisions[path] = info["revision"]
         return info
 
-    def prepare(self, base, pages, event):
+    def rebuild(self, iid, expected_sha, pages=None, event=None):
+        api = self.backend
+        old = api.checked_proposal(iid, expected_sha)
+        project, target = self.target()
+        original_id = UUID(old["source_branch"].split("/")[-1])
+        replacement_id = uuid5(original_id, expected_sha)
+        replacement_branch = f"wiki-mcp/{replacement_id.hex}"
+        if old["state"] == "closed":
+            replacement = api.find_mr(project, replacement_branch, target)
+            if replacement:
+                return api.status(replacement["iid"])
+        if old["state"] != "opened" or old["auto_merge_enabled"] or old["merge_when_pipeline_succeeds"]:
+            raise ValueError("Rebuild an open proposal after cancelling any queued merge")
+        commit = api.api("GET", "repository/commits/" + expected_sha)
+        lines = commit["message"].splitlines()
+        if pages is None and event is None:
+            trailer = next((line for line in reversed(lines) if line.startswith("Wiki-Replay: ")), None)
+            if trailer is None:
+                raise ValueError("Supply the original pages and event to rebuild this older proposal")
+            replay = json.loads(trailer[len("Wiki-Replay: "):])
+            event = replay["event"]
+            with TemporaryDirectory() as temp:
+                root = api.snapshot(expected_sha, Path(temp).resolve())
+                pages = [PageEdit(**edit, content=page_path(root, edit["path"], editing=True).read_bytes().decode())
+                         for edit in replay["pages"]]
+        if not pages or event is None:
+            raise ValueError("Supply both the original pages and event")
+        marker = self.request_marker(pages, event, target)
+        original = api.find_mr(project, old["source_branch"], target)
+        if marker not in lines or not original or marker not in original["description"].splitlines():
+            raise ValueError("The commit or payload differs from the original proposal")
+
+        # The immutable request records the revisions the author actually read.
+        # prepare() checks them again against the latest target before publishing.
+        replay_wiki = Wiki(api)
+        replay_wiki.read_revisions = {edit.path: edit.revision for edit in pages}
+        replacement = replay_wiki.propose(str(replacement_id), pages, event, historical=True)
+        if replacement["state"] == "closed":
+            raise ValueError("The replacement was closed. The original proposal remains available.")
+        latest = api.checked_proposal(iid, expected_sha)
+        if latest["state"] == "opened":
+            if latest["auto_merge_enabled"] or latest["merge_when_pipeline_succeeds"]:
+                raise ValueError(f"Merge queued during rebuild. Inspect replacement !{replacement['iid']}.")
+            api.api("PUT", f"merge_requests/{iid}", json={"state_event": "close"})
+            observed = api.status(iid)
+            if observed["state"] == "closed" and observed["sha"] != expected_sha:
+                api.api("PUT", f"merge_requests/{iid}", json={"state_event": "reopen"})
+                raise ValueError(f"Original proposal gained edits during rebuild. Inspect replacement !{replacement['iid']}.")
+        else:
+            observed = latest
+        if observed["state"] != "closed":
+            raise ValueError(f"Original proposal changed during rebuild. Inspect replacement !{replacement['iid']}.")
+        return replacement
+
+    def request_marker(self, pages, event, target):
+        return "Wiki-Request: " + digest({"pages": [p.model_dump() for p in pages], "event": event,
+                                          "wiki": str(self.backend.directory), "target": target})
+
+    def prepare(self, base, pages, event, *, historical=False):
         with TemporaryDirectory() as temp:
             repository = Path(temp).resolve()
             root = self.backend.snapshot(base, repository)
@@ -162,9 +220,7 @@ class Wiki:
                     raise ValueError(f"Read {edit.path} again with wiki_read and reconcile your changes")
             for edit in pages:
                 apply_page(root, edit)
-            rotation(root, event)
-            if (root / "log.md").read_bytes() == before[root / "log.md"]:
-                raise ValueError("This journal event already exists. Give a new proposal a distinct event.")
+            rotation(root, event, historical=historical, require_new=True)
             messages = []
             if lint(root, False, repository=repository, report=messages.append):
                 raise ValueError("\n".join(m.replace(str(repository) + "/", "") for m in messages if "[ERROR]" in m))
@@ -176,7 +232,7 @@ class Wiki:
                                     "file_path": path.relative_to(repository).as_posix(), "content": data.decode()})
         return actions
 
-    def propose(self, request_id, pages, event, *, auto_merge=False):
+    def propose(self, request_id, pages, event, *, auto_merge=False, historical=False):
         branch = f"wiki-mcp/{UUID(request_id).hex}"
         prefix, entries = journal(event, "event")
         if prefix.strip() or len(entries) != 1:
@@ -186,9 +242,7 @@ class Wiki:
             raise ValueError("Supply at least one edit and include each page once")
         title = entries[0].body.splitlines()[0].split("|", 1)[1].strip()
         project, target = self.target()
-        fingerprint = digest({"pages": [p.model_dump() for p in pages], "event": event,
-                              "wiki": str(self.backend.directory), "target": target})
-        marker = "Wiki-Request: " + fingerprint
+        marker = self.request_marker(pages, event, target)
         api = self.backend
 
         def finish(mr):
@@ -217,12 +271,15 @@ class Wiki:
         saved = api.branch(branch, optional=True)
         if saved is None:
             base = api.branch(target)["commit"]["id"]
-            actions = self.prepare(base, pages, event)
+            actions = self.prepare(base, pages, event, historical=historical)
             if api.branch(target)["commit"]["id"] != base:
                 raise ValueError("The target branch advanced during preparation. Retry this request.")
+            # Keep the replay instructions in the original commit. Page bodies already live in its tree.
+            replay = {"event": event, "pages": [p.model_dump(exclude={"content"}) for p in pages]}
+            message = title + "\n\n" + marker + "\nWiki-Replay: " + json.dumps(replay, ensure_ascii=True)
             try:
                 commit = api.api("POST", "repository/commits", json={"branch": branch, "start_sha": base,
-                        "commit_message": title + "\n\n" + marker, "actions": actions})
+                        "commit_message": message, "actions": actions})
             except httpx.HTTPError:
                 # Another attempt may already have published this exact commit.
                 saved = api.branch(branch, optional=True)

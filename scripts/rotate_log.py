@@ -77,7 +77,7 @@ def archive_index(text, index, archives):
     return text.rstrip("\r\n") + newline * 2 + "## Log archives" + newline * 2 + rows
 
 
-def rotation(root, addition=None):
+def rotation(root, addition=None, *, historical=False, require_new=False):
     log, index = root / "log.md", root / "index.md"
     original = {p: p.read_bytes().decode() for p in (log, index)}
     preamble, events = journal(original[log], log)
@@ -98,13 +98,17 @@ def rotation(root, addition=None):
         event = batch[0]
         month = event.day.isoformat()[:7]
         if all(e.key != event.key for e in events + archives.get(month, ("", []))[1]):
-            if events and event.day < events[0].day:
+            if not historical and events and event.day < events[0].day:
                 raise ValueError("the new event predates the most recent log entry")
             if preamble:
                 preamble = preamble.rstrip("\r\n") + newline * 2
             body = event.key.replace("\n", newline) + newline * 2
             events.insert(0, Event(event.day, body, event.line))
+            if historical:
+                events.sort(key=lambda item: item.day, reverse=True)
             added = True
+        elif require_new:
+            raise ValueError("This journal event already exists. Give a new proposal a distinct event.")
 
     by_month = defaultdict(list)
     for event in events[LIMIT:]:

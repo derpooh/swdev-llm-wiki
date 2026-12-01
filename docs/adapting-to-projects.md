@@ -17,7 +17,7 @@ To try a shared wiki with an existing collection, start with one recurring quest
 
 `scripts/init.sh` skips installed scripts and schemas and regenerates the startup request. Apply these changes directly from an updated copy of the template.
 
-1. Check `rg --version` and `python3 --version` (3.8 or later). Copy `lint.sh`, `search.sh`, `wiki_lint.py`, `wiki_markdown.py` and `rotate_log.py` together into your project's `scripts/` directory. Merge any local script customizations.
+1. Check `rg --version` and `python3 --version` (3.8 or later). Copy `lint.sh`, `search.sh`, `wiki_lint.py`, `wiki_markdown.py`, `rotate_log.py` and `merge_wiki.py` together into your project's `scripts/` directory. Merge any local script customizations.
 2. Merge the introduction to **Page Formats** and the **Catalog**, **Journal**, **Cross-References**, **Definition of Done**, and **Operations** sections from `WIKI_SCHEMA.md` into your local schema. Update your agent guide and merge `prompts/ongoing-ingest.md` into any locally saved ingest prompt. Keep your local paths and ticket prefix.
 3. Give each topic one linked row and consolidate competing descriptions. Keep the existing flat index, or move a section's rows to its own `index.md`, fix their relative links, and put one link to the section in the parent index. Preserve event details in the log.
 4. In `log.md`, check that event headings use real dates and run newest first. Replace any legacy `[YYYY-MM-DD]` sample with the actual date, or remove the unused sample. Keep historical entry bodies. Run the commands below from the project root, substituting your wiki directory. Review the diff and commit the indexes, active log, archives and scripts together.
@@ -36,6 +36,22 @@ To try it, ask the agent to follow the installed prompt for one changed behavior
 ### Resolve concurrent journal edits
 
 Two branches can add an event at the same place in `log.md`. Keep each heading with its body and links when resolving the conflict. A `merge=union` rule can pair a heading with the other event's body or retain two catalog rows for the same page. Use the normal Git merge, reconcile the catalog description, then run `python3 -B scripts/rotate_log.py wiki` and `./scripts/lint.sh wiki` on the combined tree. Check that both events still describe the right change.
+
+For frequent parallel ingests, copy `scripts/merge_wiki.py` alongside the lint and rotation helpers. Each clone can enable the wiki merge driver with the following command from the project root.
+
+```sh
+git config --local merge.wiki-pages.driver 'python3 -B scripts/merge_wiki.py %O %A %B %P'
+```
+
+Add these rules to the repository's `.gitattributes`, substituting the actual wiki path. Git uses its standard text merge in clones without the driver.
+
+```gitattributes
+wiki/**/index.md merge=wiki-pages
+wiki/log.md merge=wiki-pages
+wiki/log-archive-*.md merge=wiki-pages
+```
+
+The driver combines independent catalog rows and keeps journal headings with their bodies. Competing descriptions and edits to existing events require review. Use `git merge --no-commit <branch>`, resolve outstanding conflicts, run rotation and lint, and stage the resulting catalog, journal and monthly archives before committing. A merge can temporarily put more than 20 events in the active log.
 
 ## Wiki Path
 

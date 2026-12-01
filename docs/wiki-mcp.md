@@ -69,7 +69,7 @@ Supply a personal access token through `WIKI_GITLAB_TOKEN` or store it as the pa
 
 For a routine correction already verified by its source owner, set `auto_merge=true` in `wiki_propose`. This requests auto-merge for the commit the server prepared. Project approvals and pipeline rules still apply. The response reports the observed state, including an open or queued MR. Retry an interrupted request with the same UUID and payload. If someone edited its branch, review that head explicitly.
 
-If an open MR develops a journal or catalog conflict, retrying its request ID returns that same MR. To replace it, close the stale MR, reread the affected pages on the target branch, reconcile the intended edits, and call `wiki_propose` with a new request ID. This rebuilds the catalog and journal against the current target. Review the new diff and use its head SHA for the merge.
+If an open MR develops a journal or catalog conflict, call `wiki_rebuild(iid, expected_sha)` with its current head. Cancel any queued merge first. The server replays the original edits against the current target, regenerates the catalog and journal, and closes the old MR after publishing the replacement. It returns the replacement for review. Retrying the same call recovers the same replacement. For a proposal created before replay metadata was available, include its original `pages` and `event`. If someone changed a topic or its catalog row, reread it and reconcile the content before making a new proposal.
 
 ## Repository Requirements
 
