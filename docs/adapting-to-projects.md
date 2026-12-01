@@ -1,5 +1,18 @@
 # Adapting to Projects
 
+## Choose Where the Wiki Lives
+
+Pick a question from a recent release or investigation. Which repositories held the evidence? Who needed the answer? Where could that person report a mistake?
+
+| Where to keep the answer | When it fits | How a correction reaches readers |
+|---|---|---|
+| In the code repository | One component owns the behavior, and its readers can open that repository. | Update the page alongside the implementation and regression test in the same pull request. The component maintainer reviews them together. |
+| In a shared wiki repository | The conclusion depends on several components, or the people acting on it have access to different source repositories. | Link to one shared page from each participating repository. A reader proposes an edit or reports it to the page maintainer. The relevant component owners verify their part of the correction. |
+
+Both placements can serve the same product. A worker's retry test belongs beside the worker code. The rollout order for that worker and its message producer belongs where the release operator can find it. A large local catalog can use section indexes while keeping the existing review workflow.
+
+To try a shared wiki with an existing collection, start with one recurring question. Give its conclusion one maintained home and link to it from the former page so existing references still lead readers there. Keep component-specific evidence with its owner. See the [central wiki setup and worked example](central-wiki-mode.md).
+
 ## Upgrade an Existing Wiki
 
 `scripts/init.sh` skips installed scripts and schemas and regenerates the startup request. Apply these changes directly from an updated copy of the template.
