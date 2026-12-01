@@ -67,6 +67,8 @@ class GitLabFixture:
                 branch = path.removeprefix("repository/branches/")
                 row = self.git("for-each-ref", "--format=%(objectname)", "refs/heads/" + branch).decode().strip()
                 return result({"commit": {"id": row, "message": self.git("log", "-1", "--format=%B", row).decode()}}) if row else result({}, 404)
+            if path.startswith("repository/commits/"):
+                return result({"message": self.git("log", "-1", "--format=%B", path.split("/")[-1]).decode()})
             if path == "repository/archive.tar.gz":
                 return httpx.Response(200, content=self.git("archive", "--format=tar.gz", "--prefix=wiki-snapshot/",
                                                            request.url.params["sha"]))
@@ -108,6 +110,10 @@ class GitLabFixture:
             self.git("merge", "--ff-only", mr["source_branch"])
             mr["state"] = "merged"
             return result({"state": "opened"})
+        if request.method == "PUT" and body == {"state_event": "close"}:
+            mr = self.mrs[int(path.split("/")[-1])]
+            mr["state"] = "closed"
+            return result(mr)
         raise AssertionError((request.method, path))
 
 
@@ -182,6 +188,38 @@ class Tests(unittest.TestCase):
         recovered = Wiki(self.fixture.backend).propose(key, [edit], EVENT)
         self.assertEqual(recovered["state"], "opened")
         self.assertEqual(len(self.fixture.actions), 1)
+
+    def test_rebuild_after_concurrent_merge(self):
+        old = self.wiki.propose(str(uuid4()), [self.edit()], EVENT)
+        path = "components/queue.md"
+        page = PageEdit(path=path, revision=self.wiki.read(path)["revision"], content="# Queue\n",
+                        catalog_row="| [Queue](queue.md) | Queue behavior |")
+        later = EVENT.replace("08-02", "08-03").replace("Worker behavior", "Queue behavior").replace(
+            "[Worker](components/worker.md)", "[Queue](components/queue.md)")
+        other = self.wiki.propose(str(uuid4()), [page], later)
+        self.fixture.backend.merge(other["iid"], other["sha"])
+        restarted = Wiki(self.fixture.backend)
+        replacement = restarted.rebuild(old["iid"], old["sha"])
+        self.assertEqual(self.fixture.backend.status(old["iid"])["state"], "closed")
+        self.assertEqual(restarted.rebuild(old["iid"], old["sha"]), replacement)
+        self.fixture.backend.merge(replacement["iid"], replacement["sha"])
+        log = (self.fixture.root / "log.md").read_text()
+        self.assertLess(log.index("Queue behavior"), log.index("Worker behavior"))
+        self.assertEqual(log.count("Worker behavior"), 1)
+        index = (self.fixture.root / "components/index.md").read_text()
+        for name in ("Queue", "Worker"):
+            self.assertEqual(index.count(f"[{name}]"), 1)
+
+    def test_rebuild_preserves_competing_edits(self):
+        old = self.wiki.propose(str(uuid4()), [self.edit()], EVENT)
+        edit = self.edit()
+        edit.content = "# Worker\n\nOther outcome.\n"
+        other = self.wiki.propose(str(uuid4()), [edit], EVENT.replace("behavior", "experiment"))
+        self.fixture.backend.merge(other["iid"], other["sha"])
+        with self.assertRaisesRegex(ValueError, "Read components/worker.md again"):
+            self.wiki.rebuild(old["iid"], old["sha"])
+        self.assertEqual(self.fixture.backend.status(old["iid"])["state"], "opened")
+        self.assertEqual(len(self.fixture.mrs), 2)
 
     def test_multi_page_edit_uses_fresh_catalog(self):
         edit = self.edit()

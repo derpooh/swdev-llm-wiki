@@ -142,7 +142,7 @@ else
   render_template "$ROOT/WIKI_SCHEMA.md" > "$DEST/$WIKI/schema.md"
   echo "[OK] created: $DEST/$WIKI/schema.md"
 fi
-for script in lint.sh search.sh wiki_lint.py wiki_markdown.py rotate_log.py; do
+for script in lint.sh search.sh wiki_lint.py wiki_markdown.py rotate_log.py merge_wiki.py; do
   copy_if_missing "$ROOT/scripts/$script" "$DEST/scripts/$script"
 done
 chmod +x "$DEST/scripts/lint.sh" "$DEST/scripts/search.sh"

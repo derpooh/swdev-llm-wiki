@@ -138,7 +138,7 @@ class GitLab:
                 "detailed_merge_status", "auto_merge_enabled", "merge_when_pipeline_succeeds",
                 "source_branch", "target_branch", "source_project_id", "target_project_id")}
 
-    def merge(self, iid, expected_sha, when_ready=False):
+    def checked_proposal(self, iid, expected_sha):
         mr = self.status(iid)
         target = self.target or self.project()["default_branch"]
         if (mr["source_project_id"] != mr["target_project_id"] or mr["target_branch"] != target
@@ -146,6 +146,10 @@ class GitLab:
             raise ValueError("Select a wiki proposal in the configured target project and branch")
         if mr["sha"] != expected_sha:
             raise ValueError("Proposal head changed. Review the current merge request and SHA.")
+        return mr
+
+    def merge(self, iid, expected_sha, when_ready=False):
+        mr = self.checked_proposal(iid, expected_sha)
         if mr["state"] != "opened":
             return mr
         options = {"sha": expected_sha}

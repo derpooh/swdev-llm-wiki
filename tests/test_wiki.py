@@ -220,6 +220,51 @@ class WikiTests(unittest.TestCase):
         for event in events:
             self.assertEqual(text.count(event), 1)
 
+    def test_git_merge_driver_rotates_two_parallel_ingests(self):
+        self.command("git", "init", "-q", "-b", "main")
+        self.command("git", "config", "user.name", "Test")
+        self.command("git", "config", "user.email", "test@example.invalid")
+        self.command("git", "config", "core.hooksPath", "no-hooks")
+        self.command("git", "config", "merge.wiki-pages.driver",
+                     "python3 -B scripts/merge_wiki.py %O %A %B %P")
+        (self.project / ".gitattributes").write_text(
+            '"team notes/**/index.md" merge=wiki-pages\n"team notes/log*.md" merge=wiki-pages\n')
+        self.index.write_text("# Catalog\n")
+        self.log.write_text("# Log\n\n" + "".join(
+            f"## [2026-03-01] update | Earlier {i}\n\nObservation {i}.\n\n" for i in range(20)))
+        self.command("git", "add", ".")
+        self.command("git", "commit", "-qm", "Base")
+        for branch in ("left", "right"):
+            self.command("git", "switch", "-qc", branch, "main")
+            (self.wiki / f"components/{branch}.md").write_text(f"# {branch}\n")
+            self.index.write_text(self.index.read_text() + f"- [{branch}](components/{branch}.md)\n")
+            self.rotate("--add", "-", stdin=f"## [2026-03-02] ingest | {branch}\n\nShared line.\n{branch} body.\n")
+            self.command("git", "add", ".")
+            self.command("git", "commit", "-qm", branch)
+        self.command("git", "merge", "--no-commit", "left")
+        self.rotate()
+        self.lint()
+        archive = self.wiki / "log-archive-2026-03.md"
+        self.assertEqual(archive.read_text().count("## ["), 2)
+        self.assertEqual(self.log.read_text().count("## ["), 20)
+        for branch in ("left", "right"):
+            self.assertIn(f"| {branch}\n\nShared line.\n{branch} body.", self.log.read_text())
+            self.assertEqual(self.index.read_text().count(f"](components/{branch}.md)"), 1)
+
+    def test_merge_driver_requires_review_for_competing_descriptions(self):
+        files = [self.project / stage for stage in ("base", "ours", "theirs")]
+        for path, text in zip(files, ["# Catalog\n",
+                                      "# Catalog\n- [Queue](components/queue.md) — Order\n",
+                                      "# Catalog\n- [Queue](components/queue.md) — Retries\n"]):
+            path.write_text(text)
+        command = [sys.executable, "-B", self.project / "scripts/merge_wiki.py", *files]
+        self.assertIn("duplicate catalog", self.command(*command, self.index, status=1))
+        heading = "## [2026-03-02] ingest | Queue"
+        for path, text in zip(files, ["# Log\n", "# Log\n\n" + heading + "\n\nThree retries.\n",
+                                      "# Log\n\n" + heading + "\n\nFive retries.\n"]):
+            path.write_text(text)
+        self.assertIn("different bodies", self.command(*command, self.log, status=1))
+
 
 if __name__ == "__main__":
     unittest.main()

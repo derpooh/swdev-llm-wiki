@@ -65,6 +65,12 @@ def server(get_wiki=configured_wiki):
         return get_wiki().propose(request_id, pages, event, auto_merge=auto_merge)
 
     @app.tool()
+    def wiki_rebuild(iid: int, expected_sha: str, pages: list[PageEdit] | None = None,
+                     event: str | None = None) -> dict:
+        """Replace a stale proposal on the current target. Older proposals need their original payload."""
+        return get_wiki().rebuild(iid, expected_sha, pages, event)
+
+    @app.tool()
     def wiki_status(iid: int) -> dict:
         """Read the current GitLab merge request state and reviewed head SHA."""
         return get_wiki().backend.status(iid)
@@ -84,7 +90,7 @@ async def selftest():
         await client.initialize()
         response = await client.list_tools()
         names = {tool.name for tool in response.tools}
-        expected = {"wiki_read", "wiki_list", "wiki_search", "wiki_propose", "wiki_status", "wiki_merge"}
+        expected = {"wiki_read", "wiki_list", "wiki_search", "wiki_propose", "wiki_status", "wiki_merge", "wiki_rebuild"}
         if names != expected:
             raise RuntimeError(f"Unexpected tools: {sorted(names)}")
         await client.send_ping()
