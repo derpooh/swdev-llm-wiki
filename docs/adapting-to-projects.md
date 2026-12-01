@@ -31,7 +31,7 @@ python3 -B scripts/rotate_log.py wiki
 
 Copy the template's `prompts/lint.md` to `.lint-request.md` inside your wiki directory. Merge any local edits if the destination already exists. Copy **Operations → Lint → Thematic review** from `WIKI_SCHEMA.md` into your local `schema.md` and adapt the wiki path. Commit the prompt and schema together.
 
-To try it, ask the agent to follow the installed prompt for one changed behavior and name the revision to check.
+To try it, ask the agent to follow the installed prompt for one changed behavior and name the revision to check. If several pages answer the same question, the prompt also helps identify where to maintain the current answer.
 
 ### Resolve concurrent journal edits
 
