@@ -33,6 +33,10 @@ Copy the template's `prompts/lint.md` to `.lint-request.md` inside your wiki dir
 
 To try it, ask the agent to follow the installed prompt for one changed behavior and name the revision to check.
 
+### Resolve concurrent journal edits
+
+Two branches can add an event at the same place in `log.md`. Keep each heading with its body and links when resolving the conflict. A `merge=union` rule can pair a heading with the other event's body or retain two catalog rows for the same page. Use the normal Git merge, reconcile the catalog description, then run `python3 -B scripts/rotate_log.py wiki` and `./scripts/lint.sh wiki` on the combined tree. Check that both events still describe the right change.
+
 ## Wiki Path
 
 Default wiki path is `wiki/`. If the target project already uses that path, choose a different path with:
@@ -42,6 +46,10 @@ Default wiki path is `wiki/`. If the target project already uses that path, choo
 ```
 
 Then keep `AGENTS.md`, scripts, and schema references consistent.
+
+### Edit the wiki in Obsidian
+
+Open the wiki directory itself as the vault. In **Settings → Files and links**, enable **Use Wikilinks** and set **New link format** to **Absolute path in vault**. A link such as `[[components/queue#Retries|retry policy]]` then resolves from any topic page. Keep catalog rows in the schema's Markdown link format. Add `.obsidian/` to the destination repository's `.gitignore` to keep personal vault settings local.
 
 ## Ticket Prefix
 

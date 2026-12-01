@@ -21,7 +21,8 @@ BARE = r"(?:\\.|[^\s()<>\\]|\((?:\\.|[^\s()\\]|\([^()\s]*\))*\))+"
 DEST = rf"(?:<(?P<angle>[^>]+)>|(?P<bare>{BARE}))"
 TITLE = r"""(?:\s+(?:"[^"]*"|'[^']*'|\([^()]*\)))?"""
 INLINE = re.compile(rf"(?<!\\)(?P<image>!)?{LABEL}\(\s*{DEST}{TITLE}\s*\)")
-DEFINITION = re.compile(rf"^\s*{LABEL}:\s*{DEST}")
+# A reference label can contain escaped brackets, but cannot nest like inline link text.
+DEFINITION = re.compile(rf"^\s*\[(?:\\.|[^\[\]\\])+\]:\s*{DEST}")
 ROW_PREFIX = re.compile(r"\s*(?:\|\s*|[-*+]\s+|\d+[.)]\s+)?")
 REMOTE = re.compile(r"^(?:[a-zA-Z][a-zA-Z0-9+.\-]*:|//)")
 

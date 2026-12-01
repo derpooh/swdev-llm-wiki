@@ -22,7 +22,13 @@ Write the observed outcome and its limits in terms the intended readers can use.
 
 Run `./scripts/lint.sh wiki` in the shared checkout to check its catalog, local links and journal. The linter skips remote URLs. Ask someone with source access to verify the cited revision and use the component's CI results to check the behavior. Wiki CI can then run with read access to the shared checkout alone.
 
+Choose who can verify the substance of a change. For a routine correction already checked by a source owner, auto-merge after the required checks pass can shorten the time two proposals compete for the same journal. A second reviewer who cannot inspect the evidence adds little assurance. An LLM checking claims in CI would need read access to each cited private repository. Keep that verification with the source owner when access is restricted, and request human review for disputed claims or changes to release guidance.
+
 If contributors want the same check in a local Git hook, inspect `git config --get core.hooksPath` before choosing its location. Use the team's existing hook installation and update process.
+
+## Count Wiki Contributors
+
+From the repository root, run `git shortlog -sne --no-merges --since="90 days ago" HEAD -- wiki/` to see who authored wiki commits in the last 90 days. Use your actual wiki path, or omit `-- wiki/` if the whole repository is the wiki. In the root `.mailmap`, a line such as `Alex Example <current@example.org> <former@example.org>` maps the old identity to the current one. Count the distinct human authors in the resulting list. Shared accounts can hide individual contributors. Use a thematic review to assess the accuracy of the pages.
 
 ## Which Component Deploys First?
 
