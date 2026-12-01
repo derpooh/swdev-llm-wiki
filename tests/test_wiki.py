@@ -38,6 +38,16 @@ class WikiTests(unittest.TestCase):
     def snapshot(self):
         return {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in self.wiki.rglob("*.md")}
 
+    def test_installed_thematic_prompt(self):
+        prompt = self.wiki / ".lint-request.md"
+        self.assertEqual(prompt.read_bytes(), (ROOT / "prompts/lint.md").read_bytes())
+        self.assertIn(f"`{self.wiki.name}/.lint-request.md`", (self.wiki / "schema.md").read_text())
+        prompt.write_text("Review the local release configuration.\n")
+        self.command(ROOT / "scripts/init.sh", "--target", self.project, "--wiki-path",
+                     self.wiki.name, "--mode", "minimal", "--agents", "no")
+        self.assertEqual(prompt.read_text(), "Review the local release configuration.\n")
+        self.lint()
+
     def test_fresh_install_and_flat_catalog(self):
         self.lint()
         self.assertRegex(self.log.read_text(), r"## \[\d{4}-\d\d-\d\d\] init \| Initial setup")
