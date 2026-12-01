@@ -14,6 +14,8 @@ In the shared checkout, create the first topic page, give it one row in its cata
 
 In each participating repository, add a link to the shared page in the README, agent guide or release checklist where the question arises. Use the page URL on the default branch so readers reach the current answer. In the shared repository's README, name the maintainer and give the correction route for both contributors and read-only users, such as a pull request and a team issue queue they can access.
 
+For a central repository hosted on GitLab, contributors can also read pages and propose changes from a component checkout through the [optional MCP server](wiki-mcp.md).
+
 ## Publish a Conclusion Across Access Boundaries
 
 Write the observed outcome and its limits in terms the intended readers can use. Cite the tested revisions with permanent links when those references can be shared. Label evidence that requires additional access and identify who can verify it. If even the source location is restricted, keep the reference and raw evidence in the restricted review record and publish an approved summary with a contact.

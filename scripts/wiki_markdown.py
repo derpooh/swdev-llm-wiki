@@ -70,7 +70,7 @@ def target_for(link, source, root):
     raw = link.destination
     if REMOTE.match(raw) or raw.startswith(("#", "?")):
         return None
-    path = unquote(re.split(r"[?#]", raw, 1)[0])
+    path = unquote(re.split(r"[?#]", raw, maxsplit=1)[0])
     path = re.sub(r"\\([^\w\s])", r"\1", path)
     if not path:
         return None

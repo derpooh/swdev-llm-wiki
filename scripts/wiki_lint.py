@@ -13,13 +13,13 @@ from rotate_log import ARCHIVE, LIMIT, journal
 from wiki_markdown import links, prose_lines, target_for
 
 
-def lint(root, review):
+def lint(root, review, *, repository=None, report=print):
     failed = False
 
     def error(message):
         nonlocal failed
         failed = True
-        print(f"[ERROR] {message}")
+        report(f"[ERROR] {message}")
 
     scan = subprocess.run(["rg", "--files", "--no-ignore", "-0", "-g", "*.md", "-g", "!.*", "-g", "!**/.*/**", "--", str(root)],
                           stdout=subprocess.PIPE)
@@ -33,7 +33,7 @@ def lint(root, review):
             error(f"missing file: {path}")
     for name in ("architecture", "issues", "components", "quirks", "decisions", "synthesis"):
         if not (root / name).is_dir():
-            print(f"[WARN] missing standard wiki directory: {root / name}")
+            report(f"[WARN] missing standard wiki directory: {root / name}")
 
     catalogs = {path for path in files if path.name == "index.md"}
     archives = {path for path in files if path.parent == root and ARCHIVE.fullmatch(path.name)}
@@ -48,15 +48,18 @@ def lint(root, review):
         if raw and not raw.endswith(b"\n"):
             error(f"{path}: missing trailing newline")
         if len(raw) < 50:
-            print(f"[WARN] suspiciously small page: {path} ({len(raw)} bytes)")
+            report(f"[WARN] suspiciously small page: {path} ({len(raw)} bytes)")
         if path in catalogs and len(raw) > 30_000:
-            print(f"[WARN] {path}: catalog exceeds 30 KB, consider section indexes")
+            report(f"[WARN] {path}: catalog exceeds 30 KB, consider section indexes")
         try:
             text = raw.decode()
             for number, line in prose_lines(text, path):
                 for link in links(line):
                     target = target_for(link, path, root)
                     if target is None:
+                        continue
+                    if repository is not None and target != repository and repository not in target.parents:
+                        error(f"{path}:{number}: local link leaves the repository: {link.destination}")
                         continue
                     if not target.exists() or (link.wiki and (root not in target.parents or not target.is_file())):
                         kind = "wikilink" if link.wiki else "Markdown link"
@@ -71,9 +74,9 @@ def lint(root, review):
                         try:
                             age = date.today() - date.fromisoformat(updated[1])
                             if age.days > 365:
-                                print(f"[WARN] {path}:{number}: recorded date is over a year old")
+                                report(f"[WARN] {path}:{number}: recorded date is over a year old")
                         except ValueError:
-                            print(f"[WARN] {path}:{number}: invalid review date {updated[1]}")
+                            report(f"[WARN] {path}:{number}: invalid review date {updated[1]}")
             if path == log or path in archives:
                 month = ARCHIVE.fullmatch(path.name)[1] if path in archives else None
                 _, items = journal(text, path, month)
@@ -103,7 +106,7 @@ def lint(root, review):
             locations = ", ".join(f"{source}:{line}" for source, line in rows)
             error(f"duplicate catalog entry for {page.relative_to(root)}: {locations}")
         if review and page in topics and page not in cited:
-            print(f"[WARN] {page}: no incoming link from another topic page")
+            report(f"[WARN] {page}: no incoming link from another topic page")
 
     recent = events.get(log, [])
     recent_keys = {event.key for event in recent}
@@ -113,7 +116,7 @@ def lint(root, review):
                 error(f"{path}:{event.line}: event also present in {log}")
             if recent and event.day > recent[-1].day:
                 error(f"{path}:{event.line}: archived event is newer than the oldest recent event")
-    print("Wiki lint failed." if failed else "[OK] wiki lint passed")
+    report("Wiki lint failed." if failed else "[OK] wiki lint passed")
     return int(failed)
 
 
