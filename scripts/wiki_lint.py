@@ -13,7 +13,7 @@ from rotate_log import ARCHIVE, LIMIT, journal
 from wiki_markdown import links, local_path, prose_lines, target_for
 
 
-def lint(root, review, *, repository=None, report=print, stale_days=365):
+def lint(root, review, *, repository=None, report=print, stale_days=365, strict=False):
     failed = False
 
     def error(message):
@@ -47,12 +47,19 @@ def lint(root, review, *, repository=None, report=print, stale_days=365):
         raw = path.read_bytes()
         if raw and not raw.endswith(b"\n"):
             error(f"{path}: missing trailing newline")
-        if len(raw) < 50:
-            report(f"[WARN] suspiciously small page: {path} ({len(raw)} bytes)")
         if path in catalogs and len(raw) > 30_000:
             report(f"[WARN] {path}: catalog exceeds 30 KB, consider section indexes")
         try:
             text = raw.decode()
+            nonspace_chars = sum(not char.isspace() for char in text)
+            if path in topics and nonspace_chars == 0:
+                error(f"empty topic page: {path}")
+            elif nonspace_chars < 50:
+                message = f"suspiciously small page: {path} ({nonspace_chars} non-whitespace characters)"
+                if strict and path in topics:
+                    error(message)
+                else:
+                    report(f"[WARN] {message}")
             for number, line in prose_lines(text, path):
                 for link in links(line):
                     target = target_for(link, path, root)
@@ -126,6 +133,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("wiki", type=Path, nargs="?", default=Path("wiki"))
     parser.add_argument("--review", action="store_true", help="flag older pages and uncited topics")
+    parser.add_argument("--strict", action="store_true",
+                        help="fail on topic pages with fewer than 50 non-whitespace characters")
     parser.add_argument("--stale-days", type=int, help="enable review with this age threshold in days (default 365)")
     args = parser.parse_args()
     if args.stale_days is not None and args.stale_days < 0:
@@ -134,7 +143,7 @@ def main():
         parser.exit(1, f"[ERROR] wiki path not found: {args.wiki}\n")
     try:
         return lint(args.wiki.resolve(), args.review or args.stale_days is not None,
-                    stale_days=365 if args.stale_days is None else args.stale_days)
+                    stale_days=365 if args.stale_days is None else args.stale_days, strict=args.strict)
     except OSError as exc:
         print(f"[ERROR] {exc}", file=sys.stderr)
         return 1

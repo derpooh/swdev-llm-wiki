@@ -289,6 +289,8 @@ Run after ingest and periodically:
 
 Lint checks catalog coverage and ownership, local link targets, closed code fences, trailing newlines, log order and archive membership. Code examples inside fences and inline code spans are skipped during link checks. A catalog over 30 KB triggers a warning. Use `./scripts/lint.sh --review` to flag topic pages with a recorded date over a year old or no incoming links from other topic pages. Use `./scripts/lint.sh --stale-days 90` to review with a different age threshold. Write wikilinks from the wiki root without dot segments. Relative Markdown links to evidence may use `../`. Review warnings are advisory.
 
+A topic page must contain at least one non-whitespace character. Lint counts characters in the Markdown source, including headings and punctuation. Pages with 1–49 non-whitespace characters produce a warning. Run `./scripts/lint.sh --strict` to make this warning an error for topic pages.
+
 #### Thematic review
 
 Use `prompts/lint.md` when a component change affects guidance on several pages, two pages disagree about the same behavior, or a recurring symptom calls an earlier conclusion into question. In an initialized repository, ask the agent to follow `wiki/.lint-request.md` and name the topic and revision to check. The agent compares claims with primary sources. A warning from `scripts/lint.sh --review` can help select a topic.
