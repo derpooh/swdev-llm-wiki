@@ -134,6 +134,28 @@ class WikiTests(unittest.TestCase):
         self.assertNotIn("queue.md:3:", message)
         self.assertNotIn("queue.md:4:", message)
 
+    def test_empty_topic_pages_fail_lint(self):
+        self.index.write_text("- [Queue](components/queue.md)\n")
+        for body in ("", "\n" * 60, " \t\u00a0\r\n"):
+            self.page.write_text(body)
+            for options in ((), ("--strict",)):
+                with self.subTest(body=body, options=options):
+                    output = self.lint(*options, status=1)
+                    self.assertIn(f"[ERROR] empty topic page: {self.page.resolve()}", output)
+
+    def test_short_topic_pages_count_non_whitespace_characters(self):
+        self.index.write_text("- [Queue](components/queue.md)\n")
+        self.page.write_text("é \t\u00a0\n" * 49)
+        finding = f"suspiciously small page: {self.page.resolve()} (49 non-whitespace characters)"
+        self.assertIn(f"[WARN] {finding}", self.lint())
+        self.assertIn(f"[ERROR] {finding}", self.lint("--strict", status=1))
+
+        self.page.write_text("é \t\u00a0\n" * 50)
+        output = self.lint("--strict", "--review")
+        self.assertNotIn(f"suspiciously small page: {self.page.resolve()}", output)
+        self.assertIn(f"[WARN] suspiciously small page: {self.index.resolve()}", output)
+        self.assertIn("no incoming link", output)
+
     def test_custom_review_threshold_and_wikilink_paths(self):
         self.index.write_text("- [Queue](components/queue.md)\n")
         day = date.today() - timedelta(days=30)
